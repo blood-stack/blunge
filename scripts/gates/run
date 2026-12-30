@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")/../.."
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+mkdir "$dir/core"
+cp workspace.blood "$dir"
+echo 'Package { name: "blungecore", ffi: Ffi { symbols: ["*"] } }' > "$dir/core/package.blood"
+cp core/types.blood scripts/gates/*.blood "$dir/core"
+(
+    cd "$dir"
+    BLOOD_NO_VERDICT_CACHE=1 blood test core/probe_tests.blood
+    BLOOD_WASM_LD=wasm-ld-19 blood build core --release --target wasm32-unknown-unknown --emit cdylib -o probe.wasm
+)
+node scripts/gates/check.mjs "$dir/probe.wasm"

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")/.."
+if [[ $# != 2 || ! -f $1 || ! $2 =~ ^[1-9][0-9]*$ ]]; then
+    echo "Usage: scripts/check FILE MIN" >&2
+    exit 2
+fi
+if ! result=$(BLOOD_NO_VERDICT_CACHE=1 blood --no-color test "$1" 2>&1); then
+    printf '%s\n' "$result" >&2
+    exit 1
+fi
+if [[ $result =~ executed=([0-9]+)\ passed=([0-9]+)\ failed=0\ skipped=0\ refused=0 ]] &&
+   (( BASH_REMATCH[1] == BASH_REMATCH[2] && BASH_REMATCH[2] >= $2 )); then
+    echo "PASS $1 ${BASH_REMATCH[2]} tests"
+else
+    echo "FAIL $1 expected at least $2 passing tests" >&2
+    printf '%s\n' "$result" >&2
+    exit 1
+fi

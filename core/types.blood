@@ -1,0 +1,30 @@
+namespace blungecore
+
+pub const DT: f32 = 1.0f32 / 120.0
+pub const MAX_FRAME_DT: f32 = 0.05
+pub const MAX_SPEED: f32 = 64.0
+pub const MAX_ENEMIES: i32 = 64
+pub const MAX_BOLTS: i32 = 192
+pub const MAX_SHARDS: i32 = 512
+pub const MAX_SPARKS: i32 = 512
+pub const MAX_EVENTS: i32 = 64
+
+@repr(C) @derive(Copy)
+pub struct Vec3 {
+    pub x: f32 = 0.0, pub y: f32 = 0.0, pub z: f32 = 0.0
+}
+
+@repr(C) @derive(Copy)
+pub struct Aabb {
+    pub min: Vec3 = Vec3 {}, pub max: Vec3 = Vec3 {}
+}
+
+@repr(C) @derive(Copy)
+pub struct InputFrame {
+    pub move_x: f32 = 0.0, pub move_y: f32 = 0.0
+    pub look_dx: f32 = 0.0, pub look_dy: f32 = 0.0
+    pub lunge_held: f32 = 0.0, pub lunge_edge: f32 = 0.0
+    pub parry_edge: f32 = 0.0, pub jump_held: f32 = 0.0
+    pub jump_edge: f32 = 0.0, pub slide_held: f32 = 0.0
+    pub restart_edge: f32 = 0.0
+}

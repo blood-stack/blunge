@@ -1,0 +1,1 @@
+Package { name: "blungecore", ffi: Ffi { symbols: ["*"] } }

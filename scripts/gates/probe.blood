@@ -1,0 +1,23 @@
+namespace blungecore
+
+@export("step") pub fn step(dt: f32) -> f32 { MAX_SPEED * dt }
+
+@export("buffer") pub fn buffer(base: u32) -> u32 {
+    provide { std.Unsafe } {
+        std.ffi.MutPtr.from_raw<f32>(base.to_u64()).write(step(DT))
+    }
+    base
+}
+
+// Day 0 fixture only. Start at the origin and slide along the pillar's near X face.
+fn sweep(v: Vec3, radius: f32, pillar: Aabb) -> Vec3 {
+    let delta = Vec3 { x: v.x * DT, y: v.y * DT, z: v.z * DT }
+    if delta.x <= 0.0 { return delta }
+    let t = (pillar.min.x - radius) / delta.x
+    if t >= 0.0 && t <= 1.0 &&
+       delta.y * t >= pillar.min.y && delta.y * t <= pillar.max.y &&
+       delta.z * t >= pillar.min.z && delta.z * t <= pillar.max.z {
+        delta.x = t * delta.x
+    }
+    delta
+}
