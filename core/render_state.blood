@@ -1,0 +1,224 @@
+namespace blungecore
+
+@repr(C) @derive(Copy)
+struct Instance {
+    pos: Vec3 = Vec3 {}, kind: f32 = 0.0
+    size: Vec3 = Vec3 {}, material: f32 = 0.0
+    angles: Vec3 = Vec3 {}, opacity: f32 = 1.0
+    rgb: Vec3 = Vec3 {}, glow: f32 = 0.0
+}
+
+struct Scene {
+    items: [Instance; 2048] = [Instance {}; 2048]
+    count: u64 = 0
+}
+
+fn telemetry(mut g: Game, steps: i32) -> [f32; 32] {
+    let p = g.player
+    let target = Vec3 {}
+    let distance = 0.0f32
+    if g.lock >= 0 && g.lock < MAX_ENEMIES {
+        let e = g.enemies[g.lock.to_u64()]
+        if e.active {
+            target = e.pos
+            distance = length(sub(target,p.pos))
+        }
+    }
+    let rush = 0.0f32
+    let done = 0.0f32
+    if g.rush { rush = 1.0 }
+    if g.finished { done = 1.0 }
+    [p.pos.x,p.pos.y,p.pos.z,p.yaw,p.pitch,length(p.vel),g.charge.to_f32()/27.0,distance,
+     target.x,target.y,target.z,g.wave.to_f32(),g.alive.to_f32(),g.score.to_f32(),
+     g.combo.to_f32(),g.chain.to_f32()/144.0,g.time.to_f32()/120.0,rush,done,g.rank.to_f32(),
+     g.impact.to_f32()/10.0,g.parry.to_f32()/14.0,g.boost.to_f32()/60.0,g.lunge.to_f32()/36.0,
+     steps.to_f32(),g.ticks.to_f32()/120.0,g.hits.to_f32(),g.kills.to_f32(),
+     g.cooldown.to_f32()/48.0,g.shake,0.0,0.0]
+}
+
+priv fn piece(mut s: Scene, kind: f32, p: Vec3, size: Vec3, mat: f32, rot: Vec3, rgb: Vec3, glow: f32, opacity: f32) {
+    if s.count >= 2048 { return }
+    s.items[s.count] = Instance { pos: p, kind: kind, size: size, material: mat, angles: rot,
+                                rgb: rgb, glow: glow, opacity: opacity }
+    s.count += 1
+}
+
+priv fn direction(d: Vec3) -> Vec3 {
+    v(-std.f32.atan2(d.y,length(v(d.x,0.0,d.z))),std.f32.atan2(d.x,d.z),0.0)
+}
+
+priv fn architecture(mut s: Scene) {
+    let zero = Vec3 {}
+    let stone = v(0.105,0.13,0.18)
+    let rim = v(0.36,0.49,0.63)
+    for i in 0i32..block_count() {
+        let b = block(i)
+        let lo = b.bounds.min
+        let hi = b.bounds.max
+        let c = scale(add(lo,hi),0.5)
+        let d = sub(hi,lo)
+        if !b.ramp {
+            piece(mut s,0.0,c,d,1.0,zero,stone,0.0,1.0)
+            if i > 0 {
+                let color = rim
+                if b.pad { color = v(1.0,0.03,0.12) }
+                for j in 0i32..2 {
+                    let side = j.to_f32()-0.5
+                    piece(mut s,0.0,v(c.x,hi.y,c.z+d.z*side),v(d.x,0.045,0.045),0.0,zero,color,0.55,1.0)
+                    piece(mut s,0.0,v(c.x+d.x*side,hi.y,c.z),v(0.045,0.045,d.z),0.0,zero,color,0.55,1.0)
+                }
+            }
+        }
+    }
+    // Stepped wall ribs and isolated towers break up the flat perimeter.
+    for i in 0i32..32 {
+        let a = i.to_f32()*0.19634954
+        let h = 19.0f32+((i*17)%23).to_f32()
+        let r = 38.0f32+(i%3).to_f32()*4.0
+        piece(mut s,0.0,v(std.f32.sin(a)*r,h*0.5,std.f32.cos(a)*r),v(3.0,h,4.0),0.0,v(0.0,a,0.0),stone,0.0,1.0)
+    }
+    for i in 0i32..4 {
+        let a = i.to_f32()*1.57079633
+        let f = aim(a,0.0)
+        let side = v(-f.z,0.0,f.x)
+        for j in 0i32..7 {
+            let c = add(scale(f,23.94),scale(side,(j.to_f32()-3.0)*7.0))
+            let h = 6.0f32+((j*7)%11).to_f32()
+            piece(mut s,0.0,add(c,v(0.0,h*0.5,0.0)),v(1.5,h,0.16),0.0,v(0.0,-a,0.0),scale(stone,0.42),0.0,1.0)
+            piece(mut s,0.0,add(scale(f,-0.1),add(c,v(0.0,h-1.1,0.0))),v(0.06,2.2,0.06),3.0,zero,v(0.95,0.02,0.07),0.7,1.0)
+        }
+    }
+}
+
+priv fn weapon(mut s: Scene, mut g: Game, kind: i32) {
+    let pull = g.charge.to_f32()/27.0-g.lunge.to_f32()/36.0
+    let c = v(0.235+pull*0.05,-0.22-pull*0.045,-0.64+pull*0.14)
+    let rot = v(0.46,0.53,-0.12+g.parry.to_f32()*0.055)
+    let red = v(1.0,0.008,0.055)
+    if kind == 1 {
+        let tip = add(c,v(-0.139,0.177,-0.27))
+        piece(mut s,1.0,tip,v(0.078,0.034,0.18),5.0,rot,red,1.35,1.0)
+        return
+    }
+    piece(mut s,0.0,c,v(0.052,0.024,0.71),5.0,rot,v(0.21,0.025,0.05),0.4,1.0)
+    piece(mut s,0.0,add(c,v(-0.024,0.004,0.013)),v(0.009,0.025,0.73),5.0,rot,red,1.6,1.0)
+    piece(mut s,0.0,add(c,v(0.013,0.015,-0.003)),v(0.011,0.01,0.72),5.0,rot,red,0.95,1.0)
+    let speed = length(g.player.vel)/MAX_SPEED
+    if speed > 0.25 {
+        for i in 1i32..4 {
+            let k = i.to_f32()
+            piece(mut s,0.0,add(c,v(k*0.018,-k*0.02,0.0)),v(0.01,0.006,0.8),5.0,rot,red,1.0,speed*(1.0-k*0.2))
+        }
+    }
+}
+
+priv fn construct(mut s: Scene, e: Enemy, kind: i32, t: f32) {
+    let p = e.pos
+    let f = aim(e.yaw,0.0)
+    let rot = v(0.0,-e.yaw,0.0)
+    if e.kind != 2 && length(sub(e.target,p)) > 0.0 {
+        f = unit(sub(e.target,p))
+        rot = direction(f)
+    }
+    let side = unit(v(-f.z,0.0,f.x))
+    let gold = v(1.0,0.42,0.035)
+    let metal = v(0.29,0.31,0.38)
+    let hot = 0.85f32+e.charge*1.7
+    if kind == 0 {
+        if e.kind == 0 {
+            for j in 0i32..3 {
+                let angle = j.to_f32()*2.094395
+                let offset = scale(aim(angle,0.0),0.48)
+                piece(mut s,0.0,add(p,add(offset,v(0.0,-0.85,0.0))),v(0.14,1.5,0.19),0.0,v(0.55,-angle,0.0),metal,0.0,1.0)
+            }
+            piece(mut s,0.0,add(p,scale(f,0.53)),v(0.38,0.32,0.73),0.0,rot,metal,0.0,1.0)
+            piece(mut s,0.0,add(p,scale(f,0.91)),v(0.28,0.19,0.045),2.0,rot,gold,hot,1.0)
+            if e.charge > 0.0 {
+                let d = sub(e.target,p)
+                let width = 0.012f32+e.charge*0.018
+                piece(mut s,0.0,add(p,scale(d,0.5)),v(width,width,length(d)),4.0,direction(d),gold,hot,0.8)
+            }
+        }
+        if e.kind == 1 {
+            for j in 0i32..2 {
+                let emitter = add(p,scale(side,j.to_f32()*1.64-0.82))
+                piece(mut s,0.0,emitter,v(0.24,0.44,0.64),0.0,rot,metal,0.0,1.0)
+                piece(mut s,0.0,add(emitter,scale(f,0.33)),v(0.18,0.28,0.05),2.0,rot,gold,hot,1.0)
+            }
+            if e.charge > 0.0 {
+                let r = 0.55f32+e.charge*0.62
+                for j in 0i32..4 {
+                    let a = t*3.0+j.to_f32()*1.57079633
+                    let c = add(p,v(std.f32.sin(a)*r,0.0,std.f32.cos(a)*r))
+                    piece(mut s,0.0,c,v(r*1.97,0.05,0.05),2.0,v(0.0,a,0.0),gold,hot,1.0)
+                }
+            }
+        }
+        if e.kind == 2 {
+            let shield = add(p,scale(f,0.82))
+            piece(mut s,0.0,shield,v(1.94,2.32,0.16),0.0,rot,metal,0.2,1.0)
+            for j in 0i32..2 {
+                piece(mut s,0.0,add(shield,scale(side,j.to_f32()*1.94-0.97)),v(0.07,2.32,0.19),2.0,rot,gold,hot,1.0)
+            }
+        }
+    }
+    if kind == 1 {
+        let spin = rot
+        if e.kind == 1 { spin.y = t*1.5 }
+        piece(mut s,1.0,p,v(1.55,1.76,1.55),2.0,spin,gold,hot,1.0)
+    }
+    if kind == 2 {
+        if e.kind == 2 {
+            piece(mut s,2.0,add(p,v(0.0,-0.87,0.0)),v(1.5,1.25,1.5),0.0,rot,metal,0.0,1.0)
+            piece(mut s,2.0,add(p,v(0.0,0.87,0.0)),v(1.5,1.25,1.5),0.0,rot,metal,0.0,1.0)
+        } else {
+            piece(mut s,2.0,p,v(1.62,0.28,1.62),0.0,rot,metal,0.0,1.0)
+        }
+    }
+}
+
+fn pack(mut s: Scene, mut g: Game) {
+    s.count = 0
+    architecture(mut s)
+    weapon(mut s,mut g,0)
+    for i in 0u64..512 {
+        let p = g.fx.sparks[i]
+        if p.life > p.age {
+            piece(mut s,0.0,p.pos,v(p.size,p.size,0.24),2.0,direction(p.vel),v(1.0,0.46,0.04),1.2,1.0-p.age/p.life)
+        }
+    }
+    for kind in 0i32..3 {
+        for i in 0u64..64 {
+            let e = g.enemies[i]
+            if e.active { construct(mut s,e,kind,g.ticks.to_f32()*DT) }
+        }
+        if kind == 1 {
+            weapon(mut s,mut g,1)
+            for i in 0u64..192 {
+                let b = g.bolts[i]
+                if b.active {
+                    let color = v(1.0,0.49,0.05)
+                    if b.reflected { color = v(1.0,0.02,0.08) }
+                    piece(mut s,1.0,b.pos,v(0.34,0.34,0.78),2.0,direction(b.vel),color,2.0,1.0)
+                }
+            }
+            for i in 0u64..512 {
+                let p = g.fx.shards[i]
+                if p.life > p.age {
+                    let a = p.spin*p.age
+                    let color = v(0.18,0.2,0.27)
+                    let glow = 0.0f32
+                    if i%3 == 0 { color = v(1.0,0.01,0.05); glow = 1.0 }
+                    piece(mut s,1.0,p.pos,scale(v(0.6,1.5,0.85),p.size),3.0,v(a,a*0.4,a*1.6),color,glow,1.0-p.age/p.life)
+                }
+            }
+        }
+    }
+    for i in 0i32..block_count() {
+        let b = block(i)
+        if b.ramp {
+            let d = sub(b.bounds.max,b.bounds.min)
+            piece(mut s,3.0,add(b.bounds.min,scale(d,0.5)),d,1.0,Vec3 {},v(0.14,0.17,0.21),0.0,1.0)
+        }
+    }
+}

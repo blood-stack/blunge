@@ -1,0 +1,47 @@
+namespace blungecore
+
+test "The header starts with the current version" { assert layout()[0] == 1 }
+test "The input starts after the header" { assert layout()[2] == 96 }
+test "The HUD follows aligned input" { assert layout()[4] == 144 }
+test "The events follow the HUD" { assert layout()[6] == 272 }
+test "The instances follow the event ring" { assert layout()[10] == 1040 }
+test "The vertices follow the instances" { assert layout()[14] == 132112 }
+test "The indices follow the vertices" { assert layout()[18] == 144400 }
+test "The groups end where game storage begins" { assert layout()[22]+32 == 150576 }
+test "The packed instance occupies exactly sixteen floats" { assert std.mem.size_of<Instance>() == 64 }
+
+fn saturated(mut g: Game) {
+    g.wave = 5
+    for i in 0u64..64 { g.enemies[i] = Enemy { active: true, kind: 1, charge: 1.0, target: v(3.0,1.0,0.0) } }
+    for i in 0u64..192 { g.bolts[i].active = true }
+    burst(mut g.fx,Vec3 {},Vec3 {},512)
+    sparks(mut g.fx,Vec3 {},Vec3 {},512)
+}
+
+test "Full pools leave spare instance capacity in Wave Five" {
+    let g = Game {}
+    saturated(mut g)
+    let scene = Scene {}
+    pack(mut scene,mut g)
+    assert scene.count > 1216 && scene.count < 2048
+}
+test "Every mesh has one contiguous range" {
+    let g = Game {}
+    saturated(mut g)
+    let scene = Scene {}
+    pack(mut scene,mut g)
+    let ordered = true
+    for i in 1u64..scene.count { if scene.items[i].kind < scene.items[i-1].kind { ordered = false } }
+    assert ordered
+}
+test "The HUD measures distance to a live lock" {
+    let g = Game {}
+    g.lock = 0
+    g.enemies[0] = Enemy { active: true, pos: v(0.0,1.6,0.0) }
+    assert telemetry(mut g,0)[7] == 14.0
+}
+test "An invalid lock cannot escape the enemy pool" {
+    let g = Game {}
+    g.lock = 64
+    assert telemetry(mut g,0)[7] == 0.0
+}

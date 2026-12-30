@@ -1,0 +1,93 @@
+namespace blungecore
+
+const ABI_VERSION: u32 = 1
+const ABI_CAPACITY: u32 = 150576 + 131072 + 64
+
+@export("version") pub fn version() -> u32 { ABI_VERSION }
+@export("capacity") pub fn capacity() -> u32 { ABI_CAPACITY }
+
+fn layout() -> [u32; 24] {
+    [ABI_VERSION,ABI_CAPACITY,96,44,144,128,272,0,64,12,1040,0,2048,64,
+     132112,0,512,24,144400,0,1536,4,150544,4]
+}
+
+// The host reserves capacity() at a page boundary before calling init.
+@export("init") pub fn init(base: u32, rush: i32, touch: i32) {
+    if base == 0 || base%16 != 0 || std.mem.size_of<Game>() > 131072 ||
+       std.mem.size_of<Clock>() > 64 || std.mem.size_of<Vertex>() != 24 ||
+       std.mem.size_of<InputFrame>() != 44 || std.mem.size_of<Instance>() != 64 { return }
+    let addr = base.to_u64()
+    let h = layout()
+    provide { std.Unsafe } {
+        let vertices = std.ffi.MutPtr.from_raw<Vertex>(addr+132112)
+        let indices = std.ffi.MutPtr.from_raw<u32>(addr+144400)
+        let groups = std.ffi.MutPtr.from_raw<u32>(addr+150544)
+        for i in 0i32..4 {
+            let m = mesh(i)
+            if m.vertex_count < 0 || m.vertex_count > 128 || m.index_count < 0 || m.index_count > 384 { return }
+            groups.write_at(i.to_u64()*2,h[19])
+            groups.write_at(i.to_u64()*2+1,m.index_count.to_u32())
+            for j in 0u64..m.vertex_count.to_u64() { vertices.write_at(h[15].to_u64()+j,m.vertices[j]) }
+            for j in 0u64..m.index_count.to_u64() {
+                if m.indices[j] >= m.vertex_count.to_u32() { return }
+                indices.write_at(h[19].to_u64()+j,h[15]+m.indices[j])
+            }
+            h[15] += m.vertex_count.to_u32()
+            h[19] += m.index_count.to_u32()
+        }
+        std.ffi.MutPtr.from_raw<[u32; 24]>(addr).write(h)
+        std.ffi.MutPtr.from_raw<InputFrame>(addr+96).write(InputFrame {})
+        std.ffi.MutPtr.from_raw<Game>(addr+150576).write(start(rush != 0,touch != 0))
+        std.ffi.MutPtr.from_raw<Clock>(addr+150576+131072).write(Clock {})
+    }
+    render(base)
+}
+
+fn publish(addr: u64, mut g: Game, steps: i32) needs { std.Unsafe } {
+    let scene = Scene {}
+    pack(mut scene,mut g)
+    provide { std.Unsafe } {
+        let h = std.ffi.MutPtr.from_raw<u32>(addr)
+        std.ffi.MutPtr.from_raw<[f32; 32]>(addr+144).write(telemetry(mut g,steps))
+        let events = std.ffi.MutPtr.from_raw<[f32; 3]>(addr+272)
+        let n = 0u32
+        while n < 64 && g.events.count > 0 {
+            let e = pop(mut g.events)
+            events.write_at(n.to_u64(),[e.kind.to_f32(),e.strength,e.pitch])
+            n += 1
+        }
+        h.write_at(7,n)
+        let dst = std.ffi.MutPtr.from_raw<Instance>(addr+1040)
+        for i in 0u64..scene.count { dst.write_at(i,scene.items[i]) }
+        h.write_at(11,scene.count.to_u32())
+        std.ffi.MutPtr.from_raw<Game>(addr+150576).write(g)
+    }
+}
+
+@export("render") pub fn render(base: u32) {
+    let addr = base.to_u64()
+    provide { std.Unsafe } {
+        let g = std.ffi.MutPtr.from_raw<Game>(addr+150576).read()
+        publish(addr,mut g,0)
+    }
+}
+
+@export("frame") pub fn frame(base: u32, seconds: f64) {
+    let addr = base.to_u64()
+    provide { std.Unsafe } {
+        let g = std.ffi.MutPtr.from_raw<Game>(addr+150576).read()
+        let timer = std.ffi.MutPtr.from_raw<Clock>(addr+150576+131072)
+        let clock = timer.read()
+        let src = std.ffi.MutPtr.from_raw<InputFrame>(addr+96)
+        let steps = queue(mut clock,seconds,src.read())
+        src.write(InputFrame {})
+        if clock.pending.restart_edge > 0.0 {
+            g = start(g.rush,g.touch)
+            clock = Clock {}
+            steps = 0
+        }
+        for _ in 0i32..steps { tick(mut g,take(mut clock)) }
+        timer.write(clock)
+        publish(addr,mut g,steps)
+    }
+}
