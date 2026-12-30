@@ -1,0 +1,43 @@
+namespace blungecore
+
+priv fn bounded_input(x: f32, bound: f32) -> f32 {
+    if x-x != 0.0 { return 0.0 }
+    std.f32.max(-bound,std.f32.min(x,bound))
+}
+
+priv fn button(x: f32) -> f32 {
+    if x-x == 0.0 && x > 0.0 { 1.0 } else { 0.0 }
+}
+
+pub fn queue(mut clock: Clock, seconds: f64, input: InputFrame) -> i32 {
+    let old = clock.pending
+    clock.pending = InputFrame {
+        move_x: bounded_input(input.move_x,1.0), move_y: bounded_input(input.move_y,1.0)
+        look_dx: bounded_input(old.look_dx+bounded_input(input.look_dx,6.3),6.3)
+        look_dy: bounded_input(old.look_dy+bounded_input(input.look_dy,3.2),3.2)
+        lunge_held: button(input.lunge_held), jump_held: button(input.jump_held)
+        slide_held: button(input.slide_held)
+        lunge_edge: std.f32.max(old.lunge_edge,button(input.lunge_edge))
+        parry_edge: std.f32.max(old.parry_edge,button(input.parry_edge))
+        jump_edge: std.f32.max(old.jump_edge,button(input.jump_edge))
+        restart_edge: std.f32.max(old.restart_edge,button(input.restart_edge))
+    }
+    if seconds > 0.0 && seconds-seconds == 0.0 {
+        clock.remainder += std.f64.min(seconds,0.05)*120.0
+    }
+    let ticks = 0i32
+    while ticks < 6 && clock.remainder >= 0.999999999 {
+        clock.remainder -= 1.0
+        ticks += 1
+    }
+    ticks
+}
+
+pub fn take(mut clock: Clock) -> InputFrame {
+    let input = clock.pending
+    clock.pending = InputFrame {
+        move_x: input.move_x, move_y: input.move_y, slide_held: input.slide_held
+        jump_held: input.jump_held, lunge_held: input.lunge_held
+    }
+    input
+}

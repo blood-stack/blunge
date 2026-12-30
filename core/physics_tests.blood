@@ -1,0 +1,167 @@
+namespace blungecore
+
+priv fn pillar() -> Aabb {
+    Aabb { min: v(0.15,-1.0,-1.0), max: v(0.4,1.0,1.0) }
+}
+
+test "A 64 metre per second sphere stops at thin cover" {
+    let h = sweep(Vec3 {}, v(MAX_SPEED*DT,0.0,0.0), pillar(), 0.1)
+    assert h.t > 0.093 && h.t < 0.095
+}
+test "A parallel path outside the pillar misses" {
+    assert sweep(Vec3 {},v(0.0,0.0,1.0),pillar(),0.1).t == 2.0
+}
+test "A reverse strike meets the far face" {
+    assert sweep(v(0.6,0.0,0.0),v(-0.5,0.0,0.0),pillar(),0.1).normal.x == 1.0
+}
+test "A sphere cannot tunnel through a turret" {
+    let t = sphere(Vec3 {},v(64.0*DT,0.0,0.0),v(0.3,0.0,0.0),0.1)
+    assert t > 0.374 && t < 0.376
+}
+test "A stationary overlap hits immediately" {
+    assert sphere(Vec3 {},Vec3 {},Vec3 {},0.2) == 0.0
+}
+test "A stationary distant bolt misses" {
+    assert sphere(Vec3 {},Vec3 {},v(1.0,0.0,0.0),0.2) == 2.0
+}
+test "A receding bolt misses" {
+    assert sphere(Vec3 {},v(-1.0,0.0,0.0),v(1.0,0.0,0.0),0.2) == 2.0
+}
+test "The floor takes priority over the later wall" {
+    assert world(v(23.0,0.5,0.0),v(1.0,-1.0,0.0),0.45).normal.y == 1.0
+}
+test "Wall contact preserves tangential travel" {
+    let p = Player { pos: v(23.4,6.0,0.0), vel: v(63.0,0.0,11.0) }
+    travel(mut p,scale(p.vel,DT))
+    assert p.pos.z > 0.091 && p.pos.x <= 23.551
+}
+test "Jumping after a wall strike kicks away" {
+    let p = Player { pos: v(23.4,6.0,0.0) }
+    travel(mut p,v(0.5,0.0,0.0))
+    drive(mut p,InputFrame { jump_edge: 1.0 },false)
+    assert p.vel.x < 0.0 && p.vel.y > 0.0
+}
+test "Slide retains horizontal momentum" {
+    let p = Player { grounded: true, vel: v(32.0,0.0,0.0) }
+    drive(mut p,InputFrame { slide_held: 1.0 },false)
+    assert p.vel.x == 32.0
+}
+test "Flight preserves motion without gravity" {
+    let p = Player { vel: v(0.0,4.0,0.0) }
+    drive(mut p,InputFrame {},true)
+    assert p.vel.y == 4.0
+}
+test "Forward input accelerates down the lane" {
+    let p = Player {}
+    drive(mut p,InputFrame { move_y: 1.0 },false)
+    assert p.vel.z < 0.0
+}
+test "Flight cannot exceed the chain limit" {
+    let p = Player { vel: v(97.0,0.0,0.0) }
+    drive(mut p,InputFrame {},true)
+    assert length(p.vel) <= 64.001
+}
+
+priv fn after_edge(n: i32) -> Player {
+    let p = Player { grounded: true }
+    drive(mut p,InputFrame {},false)
+    p.grounded = false
+    for _ in 0i32..n { drive(mut p,InputFrame {},false) }
+    drive(mut p,InputFrame { jump_edge: 1.0 },false)
+    p
+}
+test "Coyote allows a jump at 108 milliseconds" { assert after_edge(12).vel.y > 0.0 }
+test "Coyote expires by 117 milliseconds" { assert after_edge(13).vel.y < 0.0 }
+
+priv fn landing(n: i32) -> Player {
+    let p = Player {}
+    drive(mut p,InputFrame { jump_edge: 1.0 },false)
+    for _ in 0i32..n { drive(mut p,InputFrame {},false) }
+    p.grounded = true
+    drive(mut p,InputFrame {},false)
+    p
+}
+test "A jump buffered for 117 milliseconds fires" { assert landing(13).vel.y > 0.0 }
+test "A jump buffered for 125 milliseconds expires" { assert landing(14).vel.y < 0.0 }
+
+priv fn feature(ramp: bool) -> Aabb {
+    for i in 0i32..block_count() {
+        let b = block(i)
+        if (ramp && b.ramp) || (!ramp && b.pad) { return b.bounds }
+    }
+    Aabb {}
+}
+test "Landing on a pad launches upward" {
+    let b = feature(false)
+    let p = Player { pos: v((b.min.x+b.max.x)*0.5,b.max.y+0.5,(b.min.z+b.max.z)*0.5) }
+    travel(mut p,v(0.0,-0.2,0.0))
+    assert p.vel.y > 0.0
+}
+test "A grounded player climbs over the ramp toe" {
+    let b = feature(true)
+    let p = Player { pos: v((b.min.x+b.max.x)*0.5,b.min.y+0.45,b.max.z+0.55) }
+    for _ in 0i32..10i32 { travel(mut p,v(0.0,-0.01,-0.1)) }
+    assert p.pos.y > b.min.y+0.46 && p.pos.z < b.max.z
+}
+test "Input survives a zero tick frame" {
+    let c = Clock {}
+    let n = queue(mut c,0.002,InputFrame { jump_edge: 1.0 })
+    let m = queue(mut c,0.007,InputFrame {})
+    assert n == 0 && m == 1 && take(mut c).jump_edge == 1.0
+}
+test "Catch up consumes a tap once" {
+    let c = Clock {}
+    let n = queue(mut c,1.0,InputFrame { lunge_edge: 1.0 })
+    let a = take(mut c)
+    assert n == 6 && a.lunge_edge == 1.0 && take(mut c).lunge_edge == 0.0
+}
+priv fn replay(hz: i32) -> Player {
+    let p = Player {}
+    let c = Clock {}
+    for _ in 0i32..hz {
+        let n = queue(mut c,1.0f64/hz.to_f64(),InputFrame { move_y: 1.0 })
+        for _ in 0i32..n {
+            drive(mut p,take(mut c),false)
+            let d = scale(p.vel,DT)
+            travel(mut p,d)
+        }
+    }
+    p
+}
+test "The same second of movement replays at 60 and 144 Hz" {
+    let a = replay(60)
+    let b = replay(144)
+    assert a.pos.z == b.pos.z && a.pos.z < 13.0
+}
+test "A lunge above the visible wall stays in the arena" {
+    let p = Player { pos: v(23.4,22.0,0.0) }
+    travel(mut p,v(64.0*DT,0.0,0.0))
+    assert p.pos.x <= 23.551
+}
+test "A vertical lunge cannot leave the playable volume" {
+    let p = Player { pos: v(0.0,31.4,0.0) }
+    travel(mut p,v(0.0,64.0*DT,0.0))
+    assert p.pos.y <= 31.551
+}
+test "Climbing a ramp crosses its ledge without snagging" {
+    let b = feature(true)
+    let p = Player { pos: v((b.min.x+b.max.x)*0.5,b.min.y+0.45,b.max.z+0.55) }
+    for _ in 0i32..170i32 { travel(mut p,v(0.0,-0.01,-0.1)) }
+    assert p.pos.y >= b.max.y+0.449 && p.pos.z < b.min.z
+}
+test "Running onto a low pad launches without a preliminary jump" {
+    let b = feature(false)
+    let p = Player { pos: v((b.min.x+b.max.x)*0.5,0.45,b.max.z+0.55), grounded: true }
+    travel(mut p,v(0.0,-0.01,-0.2))
+    assert p.vel.y > 0.0
+}
+test "Look deltas accumulate once while held input persists" {
+    let c = Clock {}
+    let first = queue(mut c,0.002,InputFrame { look_dx: 0.25 })
+    let next = queue(mut c,0.016,InputFrame { look_dx: 0.5, slide_held: 1.0 })
+    let a = take(mut c)
+    let b = take(mut c)
+    assert first == 0 && next == 2
+    assert a.look_dx == 0.75 && b.look_dx == 0.0
+    assert b.slide_held == 1.0
+}
