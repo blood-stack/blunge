@@ -28,8 +28,8 @@ Build a first-person arena game with a pure Blood simulation, an offline WebGL2 
 - [x] Verify math, arena, movement and pools with scripts/check FILE MIN using the minima above.
 - [x] Verify combat and ABI with the same runner, replay inputs and inspect exports.
 - [x] Typecheck, build and play the self-contained page offline. Exercise touch, keyboard, lost context, preferences and restart.
-- [ ] Run scripts/bench-wasm at 1280×720, 844×390 and 390×844. Report resolution, frame percentiles, heap, draws, size and tick cost without claiming unmeasured targets.
-- [ ] Verify local catalog, redirect and byte-identical mount. Keep production unchanged until hardware passes.
+- [x] Run scripts/bench-wasm at 1280×720, 844×390 and 390×844. Report resolution, frame percentiles, heap, draws, size and tick cost without claiming unmeasured targets.
+- [x] Verify local catalog, redirect and byte-identical mount. Keep production unchanged until hardware passes.
 - [ ] On physical Android Chrome test both rotations, touch, vibration, recovery, sustained FPS and heat. Then verify production URLs and bytes.
 
 ## Risk and rollback
@@ -60,6 +60,15 @@ Baseline established. No Android device listed by adb devices at intake.
 
 - [x] Renderer integration. Missing modules failed node tests/renderer.mjs, exit 1. Added separate hitstop telemetry and an eclipse backdrop after RED assertions at 0 instead of 1. Kept floor stripes in the material shader after extra rail instances saturated the 2048-entry worst-case test. All 15 ABI tests now pass. Node browser checks passed growth, invalid headers, gesture audio, four draws and context recovery under explicit SwiftShader. Headed GPU inspection covered all three sizes. The input-only replay cleared all 46 targets and exercised Rush expiry. Verified ABI tip 87c9618.
 
-- [x] Controls RED failed on missing modules. The release and browser checks first failed on missing WASM and an unloaded game. Fixed the initial pointer warp caught by the integrated click test. pnpm check, pnpm build, node tests/controls.mjs and node tests/browser.mjs passed including offline play, lock, restart, emulated rotations, independent bests and restoration. The renderer commit aca2c17 and host changes will publish together because the host package scripts were pending during the earlier fetch. Staged site tooling stays local to output/site until hardware verification.
+- [x] Controls RED failed on missing modules. The release and browser checks first failed on missing WASM and an unloaded game. Fixed the initial pointer warp caught by the integrated click test. pnpm check, pnpm build, node tests/controls.mjs and node tests/browser.mjs passed including offline play, lock, restart, emulated rotations, independent bests and restoration. The renderer commit aca2c17 and host changes were published together because the host package scripts were pending during the earlier fetch. Staged site tooling stays local to output/site until hardware verification.
 
 Final wrapper check ran pnpm dev and pnpm start concurrently, both dynamic ports returned the complete 97631-byte release at the printed Phone URLs. This was an HTTP byte check from the host, not physical mobile evidence.
+
+### Verification and release decision
+
+- [x] Browser integration reached origin/main at 17326c0. The complete page also rendered offline in Firefox 146.0.1, with four draws and a running timer after keyboard restart. The Linux development checks use an available temporary compiler cache because Blood rejected the group-writable user cache.
+- [x] Benchmark RED expected a missing results file. Both scripts/bench-wasm runs exited 0, matching every native/WASM digest. Final HTML was 97,631 bytes, WASM 54,103 raw, 21,064 gzip and 17,685 Brotli. See [measurements and screenshots](../bench/RESULTS.md). The independent rerun measured 34.84, 37.11 and 34.29 FPS at 70% scale, desktop then emulated landscape and portrait. Four draws passed the budget, FPS missed and heap samples grew.
+- [x] Local catalog staging uses a copy of Bloodstack, preserving its original featured projects and checkout. The first mount test failed before staging, then the local 307, exact game bytes, inventory and iframe open/close checks passed. No site changes were pushed.
+- [ ] Physical Android Chrome remains pending. adb devices -l listed no device. Verify the [device checklist](../docs/smoke-tests.md#android-chrome-release-gate) against SHA-256 `8ed153612113a91dbfbc570f2824edcad048776b1b34f192e47eba89ad5e5343` before any live deployment. Do not infer hardware performance from browser emulation.
+
+Final integrated verification exited 0 for pnpm stage-site and pnpm test. This covered two inventory checks, the local redirect, embedded start and close, 128 native Blood tests, strict TypeScript, build, payload, replay, five-wave completion, Rush expiry, renderer, controls and three offline viewport tests. Both loopback and tailnet responses matched the staged release byte for byte.
