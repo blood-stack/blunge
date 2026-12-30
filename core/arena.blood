@@ -1,0 +1,109 @@
+namespace blungecore
+
+pub fn block_count() -> i32 { 19 }
+
+priv fn solid(lo: Vec3, hi: Vec3) -> Block {
+    Block { bounds: Aabb { min: lo, max: hi } }
+}
+
+pub fn block(i: i32) -> Block {
+    if i < 0 || i >= block_count() { return Block {} }
+    if i == 0 { return solid(v(-24.0,-1.0,-24.0),v(24.0,0.0,24.0)) }
+    if i == 1 { return solid(v(-25.0,0.0,-25.0),v(-24.0,18.0,25.0)) }
+    if i == 2 { return solid(v(24.0,0.0,-25.0),v(25.0,18.0,25.0)) }
+    if i == 3 { return solid(v(-24.0,0.0,-25.0),v(24.0,18.0,-24.0)) }
+    if i == 4 { return solid(v(-24.0,0.0,24.0),v(24.0,18.0,25.0)) }
+
+    // Each flank has a running approach, upper gallery and a launch route.
+    let part = (i-5)%7
+    let b = Block {}
+    if part == 0 {
+        b = solid(v(12.0,0.0,-8.0),v(18.0,5.0,4.0))
+        b.ramp = true
+    }
+    if part == 1 { b = solid(v(12.0,0.0,-18.0),v(18.0,5.0,-8.0)) }
+    if part == 2 {
+        b = solid(v(7.0,0.0,9.0),v(10.0,0.08,12.0))
+        b.pad = true
+    }
+    if part == 3 { b = solid(v(5.0,0.0,-6.0),v(7.0,8.0,-4.0)) }
+    if part == 4 { b = solid(v(10.0,0.0,5.0),v(12.0,3.5,7.0)) }
+    if part == 5 { b = solid(v(19.0,0.0,12.0),v(24.0,6.5,18.0)) }
+    if part == 6 { b = solid(v(8.0,0.0,-24.0),v(10.0,12.0,-21.0)) }
+    if i >= 12 {
+        let x = b.bounds.min.x
+        b.bounds.min.x = -b.bounds.max.x
+        b.bounds.max.x = -x
+    }
+    b
+}
+
+priv fn face(mut m: Mesh, a: Vec3, b: Vec3, c: Vec3) {
+    let j = m.vertex_count
+    let k = m.index_count
+    if j < 0 || j > 125 || k < 0 || k > 381 { return }
+    let n = unit(cross(sub(b,a),sub(c,a)))
+    m.vertices[j.to_u64()] = Vertex { pos: a, normal: n }
+    m.vertices[j.to_u64()+1] = Vertex { pos: b, normal: n }
+    m.vertices[j.to_u64()+2] = Vertex { pos: c, normal: n }
+    for i in 0i32..3 { m.indices[(k+i).to_u64()] = (j+i).to_u32() }
+    m.vertex_count += 3
+    m.index_count += 3
+}
+
+priv fn quad(mut m: Mesh, a: Vec3, b: Vec3, c: Vec3, d: Vec3) {
+    face(mut m,a,b,c)
+    face(mut m,a,c,d)
+}
+
+priv fn platform(mut m: Mesh, ramp: bool) {
+    let a = v(-0.5,-0.5,0.5)
+    let b = v(0.5,-0.5,0.5)
+    let c = v(0.5,-0.5,-0.5)
+    let d = v(-0.5,-0.5,-0.5)
+    let up = v(0.0,1.0,0.0)
+    let e = add(a,up)
+    let f = add(b,up)
+    let g = add(c,up)
+    let h = add(d,up)
+    quad(mut m,d,c,b,a)
+    quad(mut m,c,d,h,g)
+    if ramp {
+        quad(mut m,a,b,g,h)
+        face(mut m,b,c,g)
+        face(mut m,d,a,h)
+    } else {
+        quad(mut m,e,f,g,h)
+        quad(mut m,a,b,f,e)
+        quad(mut m,b,c,g,f)
+        quad(mut m,d,a,e,h)
+    }
+}
+
+pub fn mesh(kind: i32) -> Mesh {
+    let m = Mesh {}
+    if kind == 0 || kind == 3 { platform(mut m,kind == 3) }
+    let top = v(0.0,0.5,0.0)
+    let bottom = v(0.0,-0.5,0.0)
+    if kind == 1 {
+        let p = v(0.0,0.0,0.5)
+        for _ in 0i32..4 {
+            let q = v(p.z,0.0,-p.x)
+            face(mut m,top,p,q)
+            face(mut m,bottom,q,p)
+            p = q
+        }
+    }
+    if kind == 2 {
+        let ring = [v(0.0,0.0,0.5),v(0.5,0.0,0.25),v(0.5,0.0,-0.25),
+                    v(0.0,0.0,-0.5),v(-0.5,0.0,-0.25),v(-0.5,0.0,0.25)]
+        for i in 0u64..6 {
+            let p = ring[i]
+            let q = ring[(i+1)%6]
+            face(mut m,top,add(p,top),add(q,top))
+            face(mut m,bottom,add(q,bottom),add(p,bottom))
+            quad(mut m,add(p,bottom),add(q,bottom),add(q,top),add(p,top))
+        }
+    }
+    m
+}

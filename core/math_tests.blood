@@ -1,0 +1,22 @@
+namespace blungecore
+
+test "Zero vectors normalize to zero" { assert length(unit(Vec3 {})) == 0.0 }
+test "Tiny vectors normalize to zero" { assert unit(v(0.000001,0.0,0.0)).x == 0.0 }
+test "Normalization produces a unit vector" { assert length(unit(v(3.0,4.0,0.0))) == 1.0 }
+test "Addition and subtraction cancel" { assert sub(add(v(1.0,2.0,3.0),v(2.0,3.0,4.0)),v(2.0,3.0,4.0)).y == 2.0 }
+test "Cross products follow the right hand rule" { assert cross(v(1.0,0.0,0.0),v(0.0,1.0,0.0)).z == 1.0 }
+test "Perpendicular vectors have zero dot product" { assert dot(v(1.0,2.0,0.0),v(-2.0,1.0,0.0)) == 0.0 }
+test "Chain velocity stays capped" { assert length(limit(v(0.0,0.0,80.0),64.0)) == 64.0 }
+test "Slow movement keeps its speed" { assert limit(v(3.0,0.0,0.0),64.0).x == 3.0 }
+test "Forward faces negative Z" { assert aim(0.0,0.0).z == -1.0 }
+test "Positive yaw looks right" { assert aim(1.5707963,0.0).x > 0.999 }
+test "Positive pitch looks up" { assert aim(0.0,1.5707963).y > 0.999 }
+test "Zero quaternion falls back to identity" { assert normalize_quat(Quat { w: 0.0 }).w == 1.0 }
+test "Half turn around Y reverses forward" { assert transform(rotation(Quat { y: 2.0, w: 0.0 }),v(0.0,0.0,-1.0)).z == 1.0 }
+test "The random sequence replays from a zero seed" {
+    let a = 0u32
+    let b = 0u32
+    let first = random(mut a)
+    assert first > 0.0 && first < 1.0 && first == random(mut b)
+    assert random(mut a) != first
+}
