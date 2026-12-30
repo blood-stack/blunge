@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")/.."
+for file in core/*_tests.blood; do
+  case "$file" in
+    core/types_*) min=8 ;;
+    core/state_*) min=5 ;;
+    core/math_*) min=14 ;;
+    core/physics_*) min=18 ;;
+    core/combat_*) min=22 ;;
+    core/arena_*|core/particles_*|core/wasm_abi_*) min=10 ;;
+    *) min=1 ;;
+  esac
+  scripts/check "$file" "$min"
+done

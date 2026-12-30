@@ -1,0 +1,77 @@
+namespace blungecore
+
+pub fn v(x: f32, y: f32, z: f32) -> Vec3 { Vec3 { x: x, y: y, z: z } }
+pub fn add(a: Vec3, b: Vec3) -> Vec3 { v(a.x+b.x, a.y+b.y, a.z+b.z) }
+pub fn sub(a: Vec3, b: Vec3) -> Vec3 { v(a.x-b.x, a.y-b.y, a.z-b.z) }
+pub fn scale(a: Vec3, s: f32) -> Vec3 { v(a.x*s, a.y*s, a.z*s) }
+pub fn dot(a: Vec3, b: Vec3) -> f32 { a.x*b.x + a.y*b.y + a.z*b.z }
+pub fn cross(a: Vec3, b: Vec3) -> Vec3 {
+    v(a.y*b.z-a.z*b.y, a.z*b.x-a.x*b.z, a.x*b.y-a.y*b.x)
+}
+
+priv fn valid_square(s: f32) -> bool { s > 0.00000001 && s-s == 0.0 }
+
+pub fn length(a: Vec3) -> f32 {
+    let s = dot(a,a)
+    if s > 0.0 && s-s == 0.0 { std.f32.sqrt(s) } else { 0.0 }
+}
+
+pub fn unit(a: Vec3) -> Vec3 {
+    let s = dot(a,a)
+    if valid_square(s) { scale(a,1.0f32/std.f32.sqrt(s)) } else { Vec3 {} }
+}
+
+pub fn limit(a: Vec3, maxSpeed: f32) -> Vec3 {
+    let s = dot(a,a)
+    if !(maxSpeed > 0.0) || s-s != 0.0 { return Vec3 {} }
+    if s > maxSpeed*maxSpeed { scale(unit(a),maxSpeed) } else { a }
+}
+
+pub fn aim(yaw: f32, pitch: f32) -> Vec3 {
+    if yaw-yaw != 0.0 || pitch-pitch != 0.0 { return v(0.0,0.0,-1.0) }
+    let c = std.f32.cos(pitch)
+    v(std.f32.sin(yaw)*c, std.f32.sin(pitch), -std.f32.cos(yaw)*c)
+}
+
+// Park–Miller with a wide product and 24 output bits, so rounding never yields 1.
+pub fn random(mut seed: u32) -> f32 {
+    let state = seed % 2147483647u32
+    if state == 0 { state = 1 }
+    seed = ((state.to_u64()*48271u64)%2147483647u64).to_u32()
+    (seed/128u32).to_f32()/16777216.0
+}
+
+@derive(Copy)
+pub struct Quat {
+    pub x: f32 = 0.0, pub y: f32 = 0.0, pub z: f32 = 0.0, pub w: f32 = 1.0
+}
+
+pub fn normalize_quat(q: Quat) -> Quat {
+    let s = q.x*q.x + q.y*q.y + q.z*q.z + q.w*q.w
+    if !valid_square(s) { return Quat {} }
+    let k = 1.0f32/std.f32.sqrt(s)
+    Quat { x: q.x*k, y: q.y*k, z: q.z*k, w: q.w*k }
+}
+
+@derive(Copy)
+pub struct Mat4 { pub m: [f32; 16] }
+
+// Column-major affine rotation.
+pub fn rotation(source: Quat) -> Mat4 {
+    let q = normalize_quat(source)
+    let x = q.x*2.0
+    let y = q.y*2.0
+    let z = q.z*2.0
+    Mat4 { m: [
+        1.0f32-y*q.y-z*q.z, x*q.y+z*q.w, x*q.z-y*q.w, 0.0,
+        x*q.y-z*q.w, 1.0f32-x*q.x-z*q.z, y*q.z+x*q.w, 0.0,
+        x*q.z+y*q.w, y*q.z-x*q.w, 1.0f32-x*q.x-y*q.y, 0.0,
+        0.0, 0.0, 0.0, 1.0
+    ] }
+}
+
+pub fn transform(a: Mat4, p: Vec3) -> Vec3 {
+    v(a.m[0]*p.x+a.m[4]*p.y+a.m[8]*p.z+a.m[12],
+      a.m[1]*p.x+a.m[5]*p.y+a.m[9]*p.z+a.m[13],
+      a.m[2]*p.x+a.m[6]*p.y+a.m[10]*p.z+a.m[14])
+}

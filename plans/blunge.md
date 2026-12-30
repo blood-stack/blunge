@@ -47,3 +47,5 @@ Baseline established. No Android device listed by adb devices at intake.
 - [x] serve-web --init installed the wrapper. Default generated dev would invoke itself, so both scripts use static mode. Concurrent pnpm dev and pnpm start found distinct available ports and each printed Phone URL served HTTP 200 with the same 43-byte temporary probe. Recheck with final build.
 - [x] Confirmed organization admin role. gh-axi repo view initially returned REPO_NOT_FOUND. Created public blood-stack/blunge, confirmed visibility and set origin. Initial fetch showed no remote refs to rebase onto.
 - Asset review considered the CC0 [Kenney Prototype Kit](https://kenney.nl/assets/prototype-kit). Use original procedural geometry to share collision dimensions and avoid a model loader.
+
+- [x] Math and arena. Missing length failed the first check, exit 1. After guarding array indices and implementing meshes, scripts/regression exited 0 with 14 math, 10 arena, 5 state and 8 types tests. Day 0 public tip 599717c verified.
