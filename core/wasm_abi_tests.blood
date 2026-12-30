@@ -45,3 +45,22 @@ test "An invalid lock cannot escape the enemy pool" {
     g.lock = 64
     assert telemetry(mut g,0)[7] == 0.0
 }
+
+test "Audio can detect the exact end of hitstop independently of impact glow" {
+    let g = Game { hitstop: 7, impact: 10 }
+    assert telemetry(mut g,0)[30] == 1.0
+    g.hitstop = 0
+    assert telemetry(mut g,0)[30] == 0.0
+    assert telemetry(mut g,0)[20] == 1.0
+}
+
+test "The distant sky uses one enclosed backdrop without extra draw groups" {
+    let g = Game {}
+    let scene = Scene {}
+    pack(mut scene,mut g)
+    let skies = 0i32
+    for i in 0u64..scene.count {
+        if scene.items[i].material == 6.0 { skies += 1 }
+    }
+    assert skies == 1
+}
