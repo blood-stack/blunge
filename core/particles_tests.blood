@@ -1,0 +1,76 @@
+namespace blungecore
+
+test "Empty slots stay inactive" {
+    let fx = Effects {}
+    animate(mut fx)
+    assert fx.shards[0].age == 0.0
+}
+
+test "Negative requests do not consume randomness" {
+    let fx = Effects {}
+    burst(mut fx, Vec3 {}, Vec3 {}, -1)
+    assert fx.seed == 1709
+}
+
+test "The next shard replaces the oldest at capacity" {
+    let fx = Effects {}
+    burst(mut fx, Vec3 {}, Vec3 {}, MAX_SHARDS)
+    burst(mut fx, Vec3 { x: 9.0 }, Vec3 {}, 1)
+    assert fx.shards[0].pos.x == 9.0
+    assert fx.shards[1].pos.x == 0.0
+}
+
+test "Spark rollover leaves shards alone" {
+    let fx = Effects {}
+    sparks(mut fx, Vec3 {}, Vec3 {}, MAX_SPARKS)
+    sparks(mut fx, Vec3 { z: 2.0 }, Vec3 {}, 1)
+    assert fx.sparks[0].pos.z == 2.0
+    assert fx.shard_next == 0
+}
+
+test "A large burst fills the entire pool" {
+    let fx = Effects {}
+    burst(mut fx, Vec3 {}, Vec3 {}, 2147483647)
+    assert fx.shards[511].life > 0.0
+}
+
+test "Sparks follow the impact direction" {
+    let fx = Effects {}
+    sparks(mut fx, Vec3 {}, Vec3 { z: -64.0 }, 12)
+    for i in 0i32..12i32 {
+        assert fx.sparks[i.to_u64()].vel.z < 0.0
+    }
+}
+
+test "Shards tumble with nonzero angular velocity" {
+    let fx = Effects {}
+    burst(mut fx, Vec3 {}, Vec3 {}, 1)
+    assert fx.shards[0].spin != 0.0
+}
+
+test "Seeds reproduce shatter trajectories" {
+    let a = Effects {}
+    let b = Effects {}
+    burst(mut a, Vec3 {}, Vec3 {}, 4)
+    burst(mut b, Vec3 {}, Vec3 {}, 4)
+    assert a.shards[3].vel.y == b.shards[3].vel.y
+}
+
+test "The floor rebounds shards with energy loss" {
+    let fx = Effects {}
+    fx.shards[0] = Particle { life: 1.0, vel: Vec3 { y: -10.0 } }
+    animate(mut fx)
+    assert fx.shards[0].pos.y >= 0.0
+    assert fx.shards[0].vel.y > 0.0
+    assert fx.shards[0].vel.y < 10.0
+}
+
+test "A spark expires after its final tick and stops moving" {
+    let fx = Effects {}
+    fx.sparks[0] = Particle { life: DT, vel: Vec3 { x: 1.0 } }
+    animate(mut fx)
+    assert fx.sparks[0].age == DT
+    let x = fx.sparks[0].pos.x
+    animate(mut fx)
+    assert fx.sparks[0].pos.x == x
+}

@@ -1,0 +1,32 @@
+namespace blungecore
+
+test "Empty audio returns silence" {
+    let events = Events {}
+    assert pop(mut events).kind == 0
+}
+
+test "Overflow retains the newest 64 events in order" {
+    let events = Events {}
+    for i in 0i32..201i32 {
+        emit(mut events, i % 9 + 1, 0.5, 1.0)
+    }
+    assert events.count == MAX_EVENTS
+    for i in 137i32..201i32 {
+        assert pop(mut events).kind == i % 9 + 1
+    }
+    assert events.count == 0
+}
+
+test "Impact speed and pitch survive a ring round trip" {
+    let events = Events {}
+    emit(mut events, 3, 38.0f32 / MAX_SPEED, 1.25)
+    let sound = pop(mut events)
+    assert sound.strength == 38.0f32 / MAX_SPEED
+    assert sound.pitch == 1.25
+}
+
+test "Overdriven sounds saturate at full volume" {
+    let events = Events {}
+    emit(mut events, 7, 1.5, 1.0)
+    assert pop(mut events).strength == 1.0
+}

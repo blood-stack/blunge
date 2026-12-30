@@ -1,0 +1,22 @@
+namespace blungecore
+
+// Combat supplies normalized impact speed and the combo pitch multiplier.
+pub fn emit(mut events: Events, kind: i32, strength: f32, pitch: f32) {
+    let index = (events.head + events.count) % MAX_EVENTS
+    events.items[index.to_u64()] = Sound {
+        kind: kind, strength: std.f32.max(0.0, std.f32.min(1.0, strength)), pitch: pitch
+    }
+    if events.count == MAX_EVENTS {
+        events.head = (events.head + 1) % MAX_EVENTS
+    } else {
+        events.count += 1
+    }
+}
+
+pub fn pop(mut events: Events) -> Sound {
+    if events.count == 0 { return Sound {} }
+    let sound = events.items[events.head.to_u64()]
+    events.head = (events.head + 1) % MAX_EVENTS
+    events.count -= 1
+    sound
+}
