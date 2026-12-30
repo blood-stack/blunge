@@ -1,0 +1,145 @@
+namespace blungecore
+
+// Intersect the segment with each outward half-space. An initially touching
+// face only blocks inward motion, so a projected slide can leave it freely.
+priv fn clip(mut hit: Contact, mut leave: f32, gap: f32, speed: f32, normal: Vec3) {
+    if speed < -0.0000001 {
+        let t = -gap/speed
+        if t > hit.t {
+            hit.t = t
+            hit.normal = normal
+        }
+    } else if speed > 0.0000001 {
+        leave = std.f32.min(leave,-gap/speed)
+    } else if gap > 0.0 {
+        leave = -1.0
+    }
+}
+
+priv fn cast_block(p: Vec3, d: Vec3, b: Aabb, r: f32, ramp: bool) -> Contact {
+    let hit = Contact { t: -0.0001 }
+    let leave = 1.0f32
+    clip(mut hit,mut leave,b.min.x-r-p.x,-d.x,v(-1.0,0.0,0.0))
+    clip(mut hit,mut leave,p.x-b.max.x-r,d.x,v(1.0,0.0,0.0))
+    clip(mut hit,mut leave,b.min.y-r-p.y,-d.y,v(0.0,-1.0,0.0))
+    clip(mut hit,mut leave,p.y-b.max.y-r,d.y,v(0.0,1.0,0.0))
+    clip(mut hit,mut leave,b.min.z-r-p.z,-d.z,v(0.0,0.0,-1.0))
+    clip(mut hit,mut leave,p.z-b.max.z-r,d.z,v(0.0,0.0,1.0))
+    if ramp {
+        // Expand along both axes as on the adjoining ledge, closing the seam.
+        let n = unit(v(0.0,b.max.z-b.min.z,b.max.y-b.min.y))
+        let gap = (p.y-b.min.y-r)*n.y+(p.z-b.max.z-r)*n.z
+        clip(mut hit,mut leave,gap,dot(d,n),n)
+    }
+    if hit.t <= -0.0001 || hit.t > leave || leave < 0.0 { return Contact {} }
+    hit.t = std.f32.max(hit.t,0.0)
+    hit
+}
+
+pub fn sweep(p: Vec3, delta: Vec3, box: Aabb, radius: f32) -> Contact {
+    cast_block(p,delta,box,radius,false)
+}
+
+pub fn world(p: Vec3, delta: Vec3, radius: f32) -> Contact {
+    let best = Contact {}
+    for i in 0i32..block_count() {
+        let b = block(i)
+        // The first four faces after the floor enclose the playable volume.
+        if i >= 1 && i <= 4 { b.bounds.max.y = 32.0 }
+        let hit = cast_block(p,delta,b.bounds,radius,b.ramp)
+        if hit.t < best.t {
+            best = hit
+            best.index = i
+        }
+    }
+    best
+}
+
+pub fn sphere(p: Vec3, delta: Vec3, center: Vec3, radius: f32) -> f32 {
+    let q = sub(p,center)
+    let c = dot(q,q)-radius*radius
+    if c <= 0.0 { return 0.0 }
+    let a = dot(delta,delta)
+    let b = dot(q,delta)
+    let disc = b*b-a*c
+    if a <= 0.00000001 || b >= 0.0 || disc < 0.0 { return 2.0 }
+    let t = c/(std.f32.sqrt(disc)-b)
+    if t <= 1.0 { t } else { 2.0 }
+}
+
+priv fn project_slide(velocity: Vec3, normal: Vec3) -> Vec3 {
+    sub(velocity,scale(normal,std.f32.min(0.0,dot(velocity,normal))))
+}
+
+pub fn travel(mut player: Player, delta: Vec3) {
+    let d = delta
+    player.grounded = false
+    for _ in 0i32..4i32 {
+        let h = world(player.pos,d,0.45)
+        if h.index < 0 {
+            player.pos = add(player.pos,d)
+            break
+        }
+        let n = h.normal
+        player.pos = add(player.pos,scale(d,h.t))
+        let obstacle = block(h.index)
+        if obstacle.pad && n.y >= 0.0 {
+            // Step onto the low lip even on a flat approach.
+            player.pos.y = obstacle.bounds.max.y+0.4501
+            player.vel.y = 19.0
+            player.vel = limit(player.vel,MAX_SPEED)
+            player.grounded = false
+            d = scale(d,1.0-h.t)
+            d.y = 0.0
+            continue
+        }
+        player.vel = project_slide(player.vel,n)
+        d = project_slide(scale(d,1.0-h.t),n)
+        if n.y > 0.6 {
+            player.grounded = true
+        } else if n.y == 0.0 {
+            player.wall = n
+            player.wall_ticks = 14
+        }
+    }
+    if player.pos.y > 31.55 {
+        player.pos.y = 31.55
+        player.vel.y = std.f32.min(0.0,player.vel.y)
+    }
+}
+
+pub fn drive(mut player: Player, input: InputFrame, flying: bool) {
+    player.yaw += input.look_dx
+    player.pitch = std.f32.max(-1.55,std.f32.min(1.55,player.pitch+input.look_dy))
+    if player.grounded { player.coyote = 13 }
+    if input.jump_edge > 0.0 { player.buffer = 15 }
+    if !flying {
+        let forward = aim(player.yaw,0.0)
+        let right = v(-forward.z,0.0,forward.x)
+        let wish = limit(add(scale(forward,input.move_y),scale(right,input.move_x)),1.0)
+        let speed = dot(player.vel,wish)
+        let accel = if player.grounded { 65.0f32 } else { 24.0f32 }
+        if player.grounded && input.slide_held == 0.0 {
+            player.vel.x *= 0.96
+            player.vel.z *= 0.96
+        }
+        if speed < 10.0 {
+            player.vel = add(player.vel,scale(wish,std.f32.min(10.0-speed,accel*DT)))
+        }
+        player.vel.y -= 26.0*DT
+        if player.buffer > 0 && (player.coyote > 0 || player.wall_ticks > 0) {
+            if !player.grounded && player.wall_ticks > 0 {
+                player.vel = add(player.vel,scale(player.wall,13.0))
+            }
+            player.vel.y = 10.0
+            player.grounded = false
+            player.coyote = 0
+            player.wall_ticks = 0
+            player.buffer = 0
+        }
+    }
+    if !player.grounded && player.coyote > 0 { player.coyote -= 1 }
+    if player.buffer > 0 { player.buffer -= 1 }
+    if player.wall_ticks > 0 { player.wall_ticks -= 1 }
+    player.vel = limit(player.vel,MAX_SPEED)
+}

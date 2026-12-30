@@ -49,3 +49,5 @@ Baseline established. No Android device listed by adb devices at intake.
 - Asset review considered the CC0 [Kenney Prototype Kit](https://kenney.nl/assets/prototype-kit). Use original procedural geometry to share collision dimensions and avoid a model loader.
 
 - [x] Math and arena. Missing length failed the first check, exit 1. After guarding array indices and implementing meshes, scripts/regression exited 0 with 14 math, 10 arena, 5 state and 8 types tests. Day 0 public tip 599717c verified.
+
+- [x] Physics RED could not resolve sweep, exit 1. Integrated scripts/regression passed including 28 movement and accumulator tests, ramp seam, high containment, wall kick and display rate replay. Expanded box corners are conservative. Verified math tip e7b7060.
