@@ -1,0 +1,62 @@
+namespace blungecore
+
+fn scatter(mut seed: u32) -> Vec3 {
+    let x = random(mut seed) - 0.5
+    let y = random(mut seed)
+    let z = random(mut seed) - 0.5
+    v(x, y, z)
+}
+
+pub fn burst(mut fx: Effects, pos: Vec3, velocity: Vec3, amount: i32) {
+    let count = amount
+    if count > MAX_SHARDS { count = MAX_SHARDS }
+    for i in 0i32..count {
+        let vel = add(scale(velocity, 0.16), scale(scatter(mut fx.seed), 11.0))
+        let life = 0.75f32 + random(mut fx.seed) * 0.65
+        let size = 0.09f32 + random(mut fx.seed) * 0.22
+        let spin = 5.0f32 + random(mut fx.seed) * 15.0
+        fx.shards[fx.shard_next.to_u64()] = Particle {
+            pos: pos, vel: vel, life: life, size: size, spin: spin
+        }
+        fx.shard_next = (fx.shard_next + 1) % MAX_SHARDS
+    }
+}
+
+pub fn sparks(mut fx: Effects, pos: Vec3, velocity: Vec3, amount: i32) {
+    let count = amount
+    if count > MAX_SPARKS { count = MAX_SPARKS }
+    for i in 0i32..count {
+        let vel = add(scale(velocity, 0.48), scale(scatter(mut fx.seed), 8.0))
+        let life = 0.09f32 + random(mut fx.seed) * 0.18
+        fx.sparks[fx.spark_next.to_u64()] = Particle {
+            pos: pos, vel: vel, life: life, size: 0.025
+        }
+        fx.spark_next = (fx.spark_next + 1) % MAX_SPARKS
+    }
+}
+
+// Render while age < life, with angle spin * age and opacity 1 - age / life.
+fn advance_particle(mut p: Particle) {
+    p.age += DT
+    p.vel.y -= 24.0 * DT
+    p.pos = add(p.pos, scale(p.vel, DT))
+    if p.pos.y < 0.0 {
+        p.pos.y = 0.0
+        p.vel.y *= -0.42
+        p.vel.x *= 0.72
+        p.vel.z *= 0.72
+    }
+}
+
+pub fn animate(mut fx: Effects) {
+    for i in 0i32..MAX_SHARDS {
+        if fx.shards[i.to_u64()].age < fx.shards[i.to_u64()].life {
+            advance_particle(mut fx.shards[i.to_u64()])
+        }
+    }
+    for i in 0i32..MAX_SPARKS {
+        if fx.sparks[i.to_u64()].age < fx.sparks[i.to_u64()].life {
+            advance_particle(mut fx.sparks[i.to_u64()])
+        }
+    }
+}
