@@ -1,0 +1,7 @@
+.worktrees/
+.blood/
+pkg/
+node_modules/
+dist/
+prompts/build-blunge.md
+output/
