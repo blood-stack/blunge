@@ -1,0 +1,10 @@
+namespace blungecore
+
+test "A vector occupies three floats" { assert std.mem.size_of<Vec3>() == 12 }
+test "A box stores two corners" { assert std.mem.size_of<Aabb>() == 24 }
+test "An input frame occupies eleven floats" { assert std.mem.size_of<InputFrame>() == 44 }
+test "The simulation runs at 120 Hz" { assert DT == 1.0f32 / 120.0 }
+test "Six ticks cover a clamped frame" { assert DT * 6.0 <= MAX_FRAME_DT + 0.000001 }
+test "The lunge speed limit is 64 metres per second" { assert MAX_SPEED == 64.0 }
+test "The projectile budget allows three bolts per construct" { assert MAX_BOLTS == 3 * MAX_ENEMIES }
+test "The effects budget holds one spark per shard" { assert MAX_SPARKS == MAX_SHARDS }

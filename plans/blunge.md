@@ -39,3 +39,11 @@ Stop dependent work on a failed gate. Check memory growth and malformed layouts 
 ## Evidence and review
 
 Baseline established. No Android device listed by adb devices at intake.
+
+### Day 0 integration
+
+- [x] G1–G4 passed. See docs/wasm-bridge.md and docs/physics-design.md for commands and observations. Independently repeated xvfb-run -a scripts/gates/run after integration, exit 0, two native contact tests, 3164/1524/1418 bytes and all three browser probes passed. The temporary probe is excluded from game builds.
+- [x] Frozen contracts in docs/contracts.md, core/state.blood and web/src/contracts.ts. State test RED exited 2 on missing Game. scripts/check core/state_tests.blood 5 and scripts/check core/types_tests.blood 8 both exited 0. blood pkg lock found zero dependencies. pnpm check exited 0.
+- [x] serve-web --init installed the wrapper. Default generated dev would invoke itself, so both scripts use static mode. Concurrent pnpm dev and pnpm start found distinct available ports and each printed Phone URL served HTTP 200 with the same 43-byte temporary probe. Recheck with final build.
+- [x] Confirmed organization admin role. gh-axi repo view initially returned REPO_NOT_FOUND. Created public blood-stack/blunge, confirmed visibility and set origin. Initial fetch showed no remote refs to rebase onto.
+- Asset review considered the CC0 [Kenney Prototype Kit](https://kenney.nl/assets/prototype-kit). Use original procedural geometry to share collision dimensions and avoid a model loader.

@@ -1,0 +1,16 @@
+{
+  "name": "blunge",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "tsc --noEmit",
+    "dev": "node scripts/serve.mjs static",
+    "start": "node scripts/serve.mjs static"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.2",
+    "playwright": "1.58.2",
+    "typescript": "5.9.3"
+  }
+}

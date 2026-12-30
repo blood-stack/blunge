@@ -1,0 +1,7 @@
+namespace blungecore
+
+test "The state fits in the reserved 128 KiB" { assert std.mem.size_of<Game>() <= 131072 }
+test "A fresh player faces the central lane" { assert Player {}.pos.z == 14.0 }
+test "A missing collision lies beyond the step" { assert Contact {}.t > 1.0 }
+test "A fresh game has no live bolts" { assert !Game {}.bolts[0].active }
+test "The mesh has room for a flat hexagonal prism" { assert Mesh {}.indices.len() >= 60 }

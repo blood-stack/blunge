@@ -1,0 +1,91 @@
+namespace blungecore
+
+@derive(Copy)
+pub struct Block {
+    pub bounds: Aabb = Aabb {}
+    pub ramp: bool = false, pub pad: bool = false
+}
+
+@repr(C) @derive(Copy)
+pub struct Vertex { pub pos: Vec3 = Vec3 {}, pub normal: Vec3 = Vec3 {} }
+
+@derive(Copy)
+pub struct Mesh {
+    pub vertices: [Vertex; 128] = [Vertex {}; 128]
+    pub indices: [u32; 384] = [0u32; 384]
+    pub vertex_count: i32 = 0, pub index_count: i32 = 0
+}
+
+@derive(Copy)
+pub struct Contact {
+    pub t: f32 = 2.0, pub normal: Vec3 = Vec3 {}, pub index: i32 = -1
+}
+
+@derive(Copy)
+pub struct Clock {
+    pub pending: InputFrame = InputFrame {}
+    pub remainder: f64 = 0.0
+}
+
+@derive(Copy)
+pub struct Player {
+    pub pos: Vec3 = Vec3 { y: 1.6, z: 14.0 }, pub vel: Vec3 = Vec3 {}
+    pub yaw: f32 = 0.0, pub pitch: f32 = 0.0
+    pub grounded: bool = false, pub coyote: i32 = 0, pub buffer: i32 = 0
+    pub wall: Vec3 = Vec3 {}, pub wall_ticks: i32 = 0
+}
+
+@derive(Copy)
+pub struct Particle {
+    pub pos: Vec3 = Vec3 {}, pub vel: Vec3 = Vec3 {}
+    pub age: f32 = 0.0, pub life: f32 = 0.0
+    pub spin: f32 = 0.0, pub size: f32 = 0.0
+}
+
+@derive(Copy)
+pub struct Effects {
+    pub shards: [Particle; 512] = [Particle {}; 512]
+    pub sparks: [Particle; 512] = [Particle {}; 512]
+    pub shard_next: i32 = 0, pub spark_next: i32 = 0
+    pub seed: u32 = 1709
+}
+
+@repr(C) @derive(Copy)
+pub struct Sound {
+    pub kind: i32 = 0, pub strength: f32 = 0.0, pub pitch: f32 = 1.0
+}
+
+@derive(Copy)
+pub struct Events {
+    pub items: [Sound; 64] = [Sound {}; 64]
+    pub head: i32 = 0, pub count: i32 = 0
+}
+
+@derive(Copy)
+pub struct Enemy {
+    pub active: bool = false, pub kind: i32 = 0, pub pos: Vec3 = Vec3 {}
+    pub home: Vec3 = Vec3 {}, pub yaw: f32 = 0.0, pub charge: f32 = 0.0
+    pub timer: i32 = 0, pub target: Vec3 = Vec3 {}
+}
+
+@derive(Copy)
+pub struct Bolt {
+    pub active: bool = false, pub pos: Vec3 = Vec3 {}, pub vel: Vec3 = Vec3 {}
+    pub owner: i32 = -1, pub grazed: bool = false, pub reflected: bool = false
+    pub life: i32 = 0
+}
+
+@derive(Copy)
+pub struct Game {
+    pub player: Player = Player {}
+    pub enemies: [Enemy; 64] = [Enemy {}; 64]
+    pub bolts: [Bolt; 192] = [Bolt {}; 192]
+    pub fx: Effects = Effects {}, pub events: Events = Events {}
+    pub touch: bool = false, pub rush: bool = false, pub finished: bool = false
+    pub wave: i32 = 1, pub alive: i32 = 0, pub score: i32 = 0, pub rank: i32 = 0
+    pub time: i32 = 0, pub ticks: i32 = 0, pub hits: i32 = 0, pub kills: i32 = 0
+    pub lock: i32 = -1, pub combo: i32 = 0, pub chain: i32 = 0
+    pub charging: bool = false, pub charge: i32 = 0, pub lunge: i32 = 0
+    pub cooldown: i32 = 0, pub parry: i32 = 0, pub boost: i32 = 0
+    pub hitstop: i32 = 0, pub impact: i32 = 0, pub shake: f32 = 0.0
+}

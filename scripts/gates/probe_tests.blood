@@ -1,0 +1,16 @@
+namespace blungecore
+
+test "A swept sphere stops at the near face of thin cover" {
+    let result = sweep(Vec3 { x: 64.0 }, 0.1, Aabb {
+        min: Vec3 { x: 0.15, y: -1.0, z: -1.0 }
+        max: Vec3 { x: 0.4, y: 1.0, z: 1.0 }
+    })
+    assert result.x < 0.051 && result.x > 0.049
+}
+test "Slide preserves the entire tangential displacement" {
+    let result = sweep(Vec3 { x: 63.0, z: 11.0 }, 0.1, Aabb {
+        min: Vec3 { x: 0.15, y: -1.0, z: -1.0 }
+        max: Vec3 { x: 0.4, y: 1.0, z: 1.0 }
+    })
+    assert result.z == 11.0 * DT
+}
