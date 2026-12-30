@@ -1,0 +1,32 @@
+namespace blungecore
+
+test "Every stress tick starts with sixteen constructs" {
+    let g = stress_game(13)
+    let count = 0i32
+    for i in 0u64..64 { if g.enemies[i].active { count += 1 } }
+    assert count == 16
+}
+test "Eighty live bolts exercise the sweep" {
+    let g = stress_game(42)
+    let count = 0i32
+    for i in 0u64..192 { if g.bolts[i].active { count += 1 } }
+    assert count == 80
+}
+test "Three hundred shards are in flight" {
+    let g = stress_game(31)
+    let count = 0i32
+    for i in 0u64..512 { if g.fx.shards[i].life > g.fx.shards[i].age { count += 1 } }
+    assert count == 300
+}
+test "A measured step advances a live lunge" {
+    let g = stress_game(11)
+    let z = g.player.pos.z
+    tick(mut g,InputFrame {})
+    assert g.player.pos.z < z
+}
+test "The digest observes particle positions" {
+    let g = stress_game(3)
+    let original = digest(mut g)
+    g.fx.shards[299].pos.y += 0.5
+    assert digest(mut g) != original
+}

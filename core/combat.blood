@@ -1,0 +1,207 @@
+namespace blungecore
+
+priv fn acquire(mut g: Game) {
+    let forward = aim(g.player.yaw,g.player.pitch)
+    let cone = if g.touch { 0.91f32 } else { 0.97f32 }
+    let nearest = 100.0f32
+    let selected = -1i32
+    for i in 0i32..MAX_ENEMIES {
+        let e = g.enemies[i.to_u64()]
+        if !e.active { continue }
+        let d = sub(e.pos,g.player.pos)
+        let distance = length(d)
+        if distance >= nearest || dot(forward,d) < cone*distance { continue }
+        if world(g.player.pos,d,0.0).t > 1.0 {
+            nearest = distance
+            selected = i
+        }
+    }
+    if selected >= 0 && g.lock != selected { emit(mut g.events,1,0.5,1.0) }
+    g.lock = selected
+}
+
+pub fn start(rush: bool, touch: bool) -> Game {
+    let g = Game { rush: rush, touch: touch }
+    if rush { g.time = 7200 }
+    spawn(mut g,1)
+    acquire(mut g)
+    g
+}
+
+priv fn decay(ticks: i32) -> i32 { if ticks > 0 { ticks-1 } else { 0 } }
+
+priv fn launch(mut g: Game, input: InputFrame) {
+    if input.lunge_edge > 0.0 && g.cooldown == 0 { g.charging = true }
+    if g.charging && input.lunge_held > 0.0 {
+        if g.charge < 27 { g.charge += 1 }
+        return
+    }
+    let dir = aim(g.player.yaw,g.player.pitch)
+    if g.lock >= 0 && g.lock < MAX_ENEMIES {
+        let offset = sub(g.enemies[g.lock.to_u64()].pos,g.player.pos)
+        if dot(offset,offset) > 0.000001 { dir = unit(offset) }
+    }
+    if g.charging {
+        let speed = 38.0f32+26.0*g.charge.to_f32()/27.0+5.0*g.combo.to_f32()
+        if g.boost > 0 { speed += 10.0 }
+        g.player.vel = scale(dir,std.f32.min(MAX_SPEED,speed))
+        g.lunge = 36
+        g.cooldown = 48
+        g.charging = false
+        g.charge = 0
+        emit(mut g.events,2,1.0,length(g.player.vel)/50.0)
+    } else if g.lunge > 0 && g.lock >= 0 {
+        let speed = length(g.player.vel)
+        g.player.vel = scale(unit(add(g.player.vel,scale(dir,0.09*speed))),speed)
+    }
+}
+
+priv fn strike(mut g: Game, p: Vec3, d: Vec3, limit_t: f32, reflected: bool) -> f32 {
+    let first = limit_t
+    let index = -1i32
+    for i in 0i32..MAX_ENEMIES {
+        let e = g.enemies[i.to_u64()]
+        if !e.active { continue }
+        let t = sphere(p,d,e.pos,if reflected { 0.85f32 } else { 1.2f32 })
+        if t < first {
+            first = t
+            index = i
+        }
+    }
+    if index < 0 || index >= MAX_ENEMIES { return 2.0 }
+    let e = g.enemies[index.to_u64()]
+    let contact = add(p,scale(d,first))
+    let normal = aim(e.yaw,0.0)
+    let side = sub(contact,e.pos)
+    if dot(side,side) < 0.000001 { side = scale(d,-1.0) }
+    if e.kind == 2 && dot(normal,unit(side)) > 0.52 {
+        sparks(mut g.fx,contact,scale(normal,12.0),15)
+        emit(mut g.events,8,1.0,1.0)
+        if !reflected {
+            g.player.vel = add(scale(normal,15.0),v(0.0,5.0,0.0))
+            g.lunge = 0
+        }
+        return first
+    }
+    g.enemies[index.to_u64()].active = false
+    if g.lock == index { g.lock = -1 }
+    g.alive -= 1
+    g.kills += 1
+    if g.rush { g.time += 360 }
+    g.combo += 1
+    g.score += 100*g.combo
+    g.chain = 144
+    g.cooldown = 0
+    let velocity = scale(d,120.0)
+    let power = std.f32.min(1.0,length(velocity)/MAX_SPEED)
+    g.impact = 10
+    g.hitstop = 3+(power*4.0).to_i32()
+    g.shake = dot(unit(velocity),aim(g.player.yaw+1.57,0.0))
+    let damage = if g.combo > 4 { 4 } else { g.combo }
+    burst(mut g.fx,e.pos,velocity,22+6*damage)
+    sparks(mut g.fx,e.pos,velocity,12)
+    emit(mut g.events,3,power,0.8+power*0.3+0.08*g.combo.to_f32())
+    if !reflected {
+        g.lunge = 0
+        g.player.vel = scale(g.player.vel,0.38)
+        g.player.vel.y = 4.0
+    }
+    first
+}
+
+priv fn bolts_turn(mut g: Game, previous: Vec3, defending: bool) {
+    for i in 0u64..192u64 {
+        if !g.bolts[i].active { continue }
+        let b = g.bolts[i]
+        let d = scale(b.vel,DT)
+        let wall = world(b.pos,d,0.1).t
+        b.life -= 1
+        if b.reflected {
+            if strike(mut g,b.pos,d,wall,true) <= 1.0 { b.active = false }
+        } else {
+            let relative = sub(d,sub(g.player.pos,previous))
+            let contact = sphere(b.pos,relative,previous,0.55)
+            if contact < wall {
+                if defending {
+                    b.pos = add(b.pos,scale(d,contact))
+                    b.reflected = true
+                    b.vel = scale(b.vel,-2.5)
+                    if b.owner >= 0 && b.owner < MAX_ENEMIES {
+                        b.vel = scale(unit(sub(g.enemies[b.owner.to_u64()].pos,b.pos)),28.0)
+                    }
+                    d = scale(b.vel,DT*(1.0-contact))
+                    wall = world(b.pos,d,0.1).t
+                    if strike(mut g,b.pos,d,wall,true) <= 1.0 { b.active = false }
+                    sparks(mut g.fx,b.pos,b.vel,8)
+                    emit(mut g.events,4,1.0,1.0)
+                } else {
+                    g.hits += 1
+                    if g.rush { g.time -= 360 } else { g.time += 360 }
+                    b.active = false
+                    emit(mut g.events,7,1.0,1.0)
+                }
+            } else if !b.grazed && sphere(b.pos,relative,previous,1.15) < wall {
+                b.grazed = true
+                g.score += 25
+                g.boost = 60
+                emit(mut g.events,5,0.8,1.0)
+            }
+        }
+        if wall <= 1.0 || b.life <= 0 { b.active = false }
+        b.pos = add(b.pos,d)
+        g.bolts[i] = b
+    }
+}
+
+pub fn tick(mut g: Game, input: InputFrame) {
+    if g.finished { return }
+    g.ticks += 1
+    if g.rush { g.time -= 1 } else { g.time += 1 }
+    if g.hitstop > 0 && input.lunge_edge == 0.0 && input.parry_edge == 0.0 && input.jump_edge == 0.0 {
+        g.hitstop -= 1
+        g.player.yaw += input.look_dx
+        g.player.pitch = std.f32.max(-1.55,std.f32.min(1.55,g.player.pitch+input.look_dy))
+    } else {
+        g.hitstop = 0
+        g.impact = decay(g.impact)
+        g.cooldown = decay(g.cooldown)
+        g.lunge = decay(g.lunge)
+        g.boost = decay(g.boost)
+        g.chain = decay(g.chain)
+        if g.chain == 0 { g.combo = 0 }
+        g.parry = decay(g.parry)
+        if input.parry_edge > 0.0 { g.parry = 14 }
+        animate(mut g.fx)
+        enemy_turn(mut g)
+        drive(mut g.player,input,g.lunge > 0)
+        if input.jump_edge > 0.0 && g.player.buffer == 0 { emit(mut g.events,9,0.7,1.0) }
+        acquire(mut g)
+        launch(mut g,input)
+        let previous = g.player.pos
+        let d = scale(g.player.vel,DT)
+        let attacking = g.lunge > 0
+        if attacking {
+            let wall = world(previous,d,0.45)
+            let t = strike(mut g,previous,d,wall.t,false)
+            if t <= 1.0 {
+                d = scale(d,t)
+            } else if wall.t <= 1.0 {
+                sparks(mut g.fx,add(previous,scale(d,wall.t)),g.player.vel,9)
+                g.lunge = 0
+            }
+        }
+        travel(mut g.player,d)
+        bolts_turn(mut g,previous,attacking || g.parry > 0)
+    }
+    if g.rush && g.time <= 0 {
+        g.finished = true
+        g.time = 0
+    } else if g.alive == 0 {
+        if g.wave >= 5 && !g.rush {
+            g.finished = true
+            g.rank = if g.time <= 5400 { 1 } else if g.time <= 9000 { 2 } else { 3 }
+        } else {
+            spawn(mut g,g.wave+1)
+        }
+    }
+}

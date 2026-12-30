@@ -53,3 +53,5 @@ Baseline established. No Android device listed by adb devices at intake.
 - [x] Physics RED could not resolve sweep, exit 1. Integrated scripts/regression passed including 28 movement and accumulator tests, ramp seam, high containment, wall kick and display rate replay. Expanded box corners are conservative. Verified math tip e7b7060.
 
 - [x] Effects RED exited 1 with missing burst, animate, emit and pop. All 79 tests passed via scripts/regression, including 10 particle and 4 audio checks. Physics tip 4f00f3e verified.
+
+- [x] Combat RED exited 1 for missing start and tick. Controlled stress RED exited 2 for missing stress_game. Integrated scripts/regression includes 29 combat and 5 stress checks. A parry now supersedes a later wall. Unguarded constructs shatter in one strike, with chains scaling speed, shards, pitch and score.

@@ -1,0 +1,68 @@
+namespace blungecore
+
+// Prepare a deterministic independent sample outside the timed call.
+pub fn stress_game(sample: i32) -> Game {
+    let g = start(false,false)
+    spawn(mut g,5)
+    g.ticks = sample % 1000
+    g.player.vel = v(0.0,0.0,-58.0)
+    g.lunge = 28
+    g.fx.seed = (g.ticks+1709).to_u32()
+    for i in 0u64..80 {
+        let x = (i%10).to_f32()*1.5-6.75
+        let y = 0.8f32+(i%4).to_f32()*0.65
+        let z = (i/10).to_f32()*1.75-4.0+random(mut g.fx.seed)
+        g.bolts[i] = Bolt { active: true, pos: v(x,y,z), vel: v(-x,0.0,10.0), owner: (i%16).to_i32(), life: 480 }
+    }
+    burst(mut g.fx,v(1.0,3.0,4.0),v(0.0,0.0,-20.0),300)
+    for i in 0u64..300 {
+        let p = g.fx.shards[i]
+        p.age = random(mut g.fx.seed)*0.55
+        p.pos = add(p.pos,scale(p.vel,p.age))
+        g.fx.shards[i] = p
+    }
+    g
+}
+
+// Quantize positions to millimetres and keep the product below u64 overflow.
+priv fn mix_point(h: u64, p: Vec3) -> u64 {
+    let x = ((p.x+128.0)*1000.0).to_u64()
+    let y = ((p.y+128.0)*1000.0).to_u64()
+    let z = ((p.z+128.0)*1000.0).to_u64()
+    (h*65537+x*131+y*17+z)%2147483647
+}
+
+fn digest(mut g: Game) -> i32 {
+    let h = mix_point((g.ticks+g.score+g.hits).to_u64(),g.player.pos)
+    h = mix_point(h,g.player.vel)
+    for i in 0u64..64 { if g.enemies[i].active { h = mix_point(h,g.enemies[i].pos) } }
+    for i in 0u64..192 { if g.bolts[i].active { h = mix_point(h,g.bolts[i].pos) } }
+    for i in 0u64..512 {
+        if g.fx.shards[i].age < g.fx.shards[i].life { h = mix_point(h,g.fx.shards[i].pos) }
+    }
+    h.to_i32()
+}
+
+@export("stress_size") pub fn stress_size() -> u32 { std.mem.size_of<Game>().to_u32() }
+
+@export("stress_prepare") pub fn stress_prepare(address: u64, sample: i32) {
+    provide { std.Unsafe } {
+        std.ffi.MutPtr.from_raw<Game>(address).write(stress_game(sample))
+    }
+}
+
+@export("stress_step") pub fn stress_step(address: u64) {
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<Game>(address)
+        let g = ptr.read()
+        tick(mut g,InputFrame {})
+        ptr.write(g)
+    }
+}
+
+@export("stress_digest") pub fn stress_digest(address: u64) -> i32 {
+    provide { std.Unsafe } {
+        let g = std.ffi.MutPtr.from_raw<Game>(address).read()
+        digest(mut g)
+    }
+}

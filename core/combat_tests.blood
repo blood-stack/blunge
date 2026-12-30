@@ -1,0 +1,244 @@
+namespace blungecore
+
+priv fn strike_target() -> Game {
+    let g = start(false,false)
+    g.enemies[0].pos = v(0.0,1.6,12.8)
+    g
+}
+
+priv fn incoming(x: f32) -> Bolt {
+    Bolt { active: true, owner: 0, life: 300, pos: v(x,1.6,13.5), vel: v(0.0,0.0,10.0) }
+}
+
+priv fn stab(mut g: Game) { tick(mut g,InputFrame { lunge_edge: 1.0 }) }
+
+test "The opening sentry is locked" {
+    let g = start(false,false)
+    assert g.lock == 0
+}
+test "A tap reaches the opening sentry" {
+    let g = start(false,false)
+    stab(mut g)
+    for _ in 0i32..35i32 { tick(mut g,InputFrame {}) }
+    assert g.kills == 1
+}
+test "The nearest visible target wins" {
+    let g = start(false,false)
+    g.enemies[1].kind = 0
+    g.enemies[1].pos = v(0.1,1.6,11.0)
+    tick(mut g,InputFrame {})
+    assert g.lock == 1
+}
+test "Cover hides the lock" {
+    let g = Game { alive: 1 }
+    g.player.pos = v(6.0,2.0,2.0)
+    g.enemies[0] = Enemy { active: true, pos: v(6.0,2.0,-9.0), timer: 100 }
+    tick(mut g,InputFrame {})
+    assert g.lock == -1
+}
+test "Touch widens the cone" {
+    let g = Game { alive: 1 }
+    g.enemies[0] = Enemy { active: true, pos: v(3.0,1.6,4.0), timer: 100 }
+    tick(mut g,InputFrame {})
+    assert g.lock == -1
+    g.touch = true
+    tick(mut g,InputFrame {})
+    assert g.lock == 0
+}
+test "A tap launches immediately" {
+    let g = start(false,false)
+    stab(mut g)
+    assert length(g.player.vel) > 37.99
+    assert g.cooldown == 48
+}
+test "Charge saturates and launches on release" {
+    let g = start(false,false)
+    tick(mut g,InputFrame { lunge_edge: 1.0, lunge_held: 1.0 })
+    for _ in 0i32..30i32 { tick(mut g,InputFrame { lunge_held: 1.0 }) }
+    assert g.charge == 27
+    tick(mut g,InputFrame {})
+    assert length(g.player.vel) > 63.99
+}
+test "A shatter resets cooldown and opens a chain" {
+    let g = strike_target()
+    stab(mut g)
+    assert g.cooldown == 0
+    assert g.chain == 144
+    assert g.player.vel.y > 0.0
+}
+test "A live chain multiplies score" {
+    let g = strike_target()
+    g.combo = 1
+    g.chain = 2
+    stab(mut g)
+    assert g.score == 200
+}
+test "Chain expiry resets the multiplier" {
+    let g = strike_target()
+    g.chain = 1
+    g.combo = 3
+    tick(mut g,InputFrame {})
+    assert g.combo == 0
+}
+test "A chained tap respects the speed cap" {
+    let g = start(false,false)
+    g.chain = 50
+    g.combo = 10
+    stab(mut g)
+    assert length(g.player.vel) <= 64.001
+}
+test "Hitstop freezes motion" {
+    let g = strike_target()
+    stab(mut g)
+    assert g.hitstop >= 3
+    let z = g.player.pos.z
+    tick(mut g,InputFrame {})
+    assert g.player.pos.z == z
+}
+test "A graze awards only once" {
+    let g = start(false,false)
+    g.bolts[0] = incoming(0.8)
+    tick(mut g,InputFrame {})
+    assert g.boost == 60
+    let score = g.score
+    assert score > 0
+    tick(mut g,InputFrame {})
+    assert g.score == score
+}
+test "Parry sends a bolt to its owner" {
+    let g = start(false,false)
+    g.bolts[0] = incoming(0.0)
+    tick(mut g,InputFrame { parry_edge: 1.0 })
+    assert g.bolts[0].reflected
+    assert g.bolts[0].vel.z < 0.0
+    for _ in 0i32..70i32 { tick(mut g,InputFrame {}) }
+    assert g.kills == 1
+}
+test "A lunge parries incoming fire" {
+    let g = start(false,false)
+    g.bolts[0] = incoming(0.0)
+    stab(mut g)
+    assert g.hits == 0
+    assert g.bolts[0].reflected
+}
+test "Parry expires after fourteen ticks" {
+    let g = start(false,false)
+    tick(mut g,InputFrame { parry_edge: 1.0 })
+    for _ in 0i32..13i32 { tick(mut g,InputFrame {}) }
+    assert g.parry == 1
+    g.bolts[0] = incoming(0.0)
+    tick(mut g,InputFrame {})
+    assert g.hits == 1
+}
+test "Hits add three seconds to the trial clock" {
+    let g = start(false,false)
+    g.bolts[0] = incoming(0.0)
+    tick(mut g,InputFrame {})
+    assert g.time == 361
+}
+test "Rush applies both events before expiry" {
+    let g = strike_target()
+    g.rush = true
+    g.time = 2
+    g.bolts[0] = incoming(0.0)
+    g.bolts[1] = Bolt { active: true, reflected: true, life: 10, pos: g.enemies[0].pos, owner: 0 }
+    tick(mut g,InputFrame {})
+    assert g.time == 1
+    assert !g.finished
+    assert g.hits == 1
+    assert g.kills == 1
+}
+test "Rush stops at zero" {
+    let g = start(true,false)
+    assert g.time == 7200
+    g.time = 1
+    tick(mut g,InputFrame {})
+    assert g.finished
+    tick(mut g,InputFrame {})
+    assert g.time == 0
+}
+test "Frontal shield deflects a strike" {
+    let g = strike_target()
+    g.enemies[0].kind = 2
+    g.enemies[0].yaw = 3.14159
+    stab(mut g)
+    assert g.kills == 0
+    assert g.player.vel.z > 0.0
+}
+test "A rear attack bypasses the shield" {
+    let g = strike_target()
+    g.enemies[0].kind = 2
+    g.enemies[0].yaw = 0.0
+    stab(mut g)
+    assert g.kills == 1
+}
+test "Wave five fills sixteen slots" {
+    let g = Game {}
+    spawn(mut g,5)
+    assert g.alive == 16
+    assert g.enemies[15].active
+}
+test "Clearing the last wave awards a rank" {
+    let g = strike_target()
+    g.wave = 5
+    g.alive = 1
+    stab(mut g)
+    assert g.finished
+    assert g.rank == 1
+}
+test "Sentry fire follows its fixed warning" {
+    let g = start(false,false)
+    g.enemies[0].timer = 67
+    tick(mut g,InputFrame {})
+    let target = g.enemies[0].target
+    assert g.enemies[0].charge > 0.0
+    g.player.pos.x = 3.0
+    for _ in 0i32..66i32 { tick(mut g,InputFrame {}) }
+    assert g.bolts[0].active
+    assert dot(unit(g.bolts[0].vel),unit(sub(target,g.enemies[0].pos))) > 0.999
+}
+test "Striders strafe and fire three shots" {
+    let g = start(false,false)
+    g.enemies[0].kind = 1
+    g.enemies[0].timer = 1
+    tick(mut g,InputFrame {})
+    assert g.enemies[0].pos.x != 0.0
+    assert g.bolts[2].active
+    assert !g.bolts[3].active
+}
+test "Bastions rotate the plate" {
+    let g = start(false,false)
+    g.enemies[0].kind = 2
+    let yaw = g.enemies[0].yaw
+    tick(mut g,InputFrame {})
+    assert g.enemies[0].yaw != yaw
+}
+test "Parry before a wall cancels the incoming path" {
+    let g = start(false,false)
+    g.player.pos.z = 23.5
+    g.bolts[0] = incoming(0.0)
+    g.bolts[0].pos.z = 22.9
+    g.bolts[0].vel.z = 130.0
+    tick(mut g,InputFrame { parry_edge: 1.0 })
+    assert g.bolts[0].active
+    assert g.bolts[0].pos.z < 23.5
+}
+test "A full bolt pool keeps its existing shots" {
+    let g = start(false,false)
+    g.enemies[0].timer = 1
+    for i in 0u64..192u64 {
+        g.bolts[i] = Bolt { active: true, life: 50, pos: v(0.0,2.0,-8.0) }
+    }
+    tick(mut g,InputFrame {})
+    assert g.bolts[0].life == 49
+    assert g.bolts[191].life == 49
+}
+test "A centred frontal stab cannot bypass the plate" {
+    let g = strike_target()
+    g.enemies[0].kind = 2
+    g.enemies[0].yaw = 3.14159
+    g.enemies[0].pos = g.player.pos
+    stab(mut g)
+    assert g.kills == 0
+    assert g.player.vel.z > 0.0
+}
