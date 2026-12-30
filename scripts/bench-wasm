@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ ${1:-} == --plain ]]; then export CLI_PLAIN=1; shift; fi
+if [[ $# != 0 ]]; then echo 'Usage: scripts/bench-wasm [--plain]' >&2; exit 2; fi
+node scripts/build.mjs
+node tests/release.mjs
+blood --frozen build core --release --emit cdylib -o dist/native.so
+node bench/run.mjs
