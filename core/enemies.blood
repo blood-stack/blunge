@@ -1,0 +1,72 @@
+namespace blungecore
+
+pub fn spawn(mut g: Game, wave: i32) {
+    g.wave = wave
+    g.alive = if wave >= 5 { 16 } else { 3*wave }
+    g.lock = -1
+    for i in 0u64..192u64 { g.bolts[i].active = false }
+    let sites = [
+        v(0.0,1.6,4.0),v(-4.5,2.8,1.0),v(4.5,1.6,1.0),
+        v(0.0,2.5,-10.0),v(9.0,1.5,-2.0),v(-9.0,1.5,-2.0),
+        v(15.0,6.5,-12.0),v(-15.0,6.5,-12.0),v(-5.0,1.5,17.0),
+        v(5.0,1.5,17.0),v(0.0,3.5,-19.0),v(18.0,2.0,9.0),
+        v(-18.0,2.0,9.0),v(8.0,2.0,-15.0),v(-8.0,2.0,-15.0),v(0.0,3.0,21.0)
+    ]
+    for i in 0i32..MAX_ENEMIES {
+        let j = i.to_u64()
+        if i >= g.alive || i >= 16 {
+            g.enemies[j].active = false
+            continue
+        }
+        let pos = sites[j]
+        let kind = if i%4 == 2 { 2 } else { i%2 }
+        g.enemies[j] = Enemy {
+            active: true, kind: kind, pos: pos, home: pos, target: g.player.pos,
+            yaw: 2.4 + i.to_f32(), timer: 105+(i*47)%210
+        }
+    }
+}
+
+priv fn shoot(mut g: Game, owner: i32, origin: Vec3, direction: Vec3) {
+    for j in 0u64..192u64 {
+        if !g.bolts[j].active {
+            g.bolts[j] = Bolt {
+                active: true, owner: owner, life: 600, pos: origin,
+                vel: scale(unit(direction),10.0)
+            }
+            return
+        }
+    }
+}
+
+fn enemy_turn(mut g: Game) {
+    for i in 0i32..MAX_ENEMIES {
+        let j = i.to_u64()
+        if !g.enemies[j].active { continue }
+        let e = g.enemies[j]
+        if e.kind == 1 {
+            e.pos.x = e.home.x+1.5*std.f32.sin(g.ticks.to_f32()*0.013+i.to_f32())
+        }
+        if e.kind == 2 { e.yaw += 0.011 }
+        e.timer -= 1
+        if e.timer == 66 {
+            e.target = g.player.pos
+            emit(mut g.events,6,0.6,1.0)
+        }
+        if e.timer <= 66 {
+            e.charge = (67-e.timer).to_f32()/66.0
+        }
+        if e.timer <= 0 {
+            let dir = unit(sub(e.target,e.pos))
+            shoot(mut g,i,e.pos,dir)
+            if e.kind == 1 {
+                let side = v(-dir.z*0.16,0.0,dir.x*0.16)
+                shoot(mut g,i,e.pos,add(dir,side))
+                shoot(mut g,i,e.pos,sub(dir,side))
+            }
+            e.charge = 0.0
+            e.timer = 330+(i*31)%90
+        }
+        g.enemies[j] = e
+    }
+}
