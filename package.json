@@ -5,8 +5,10 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "tsc --noEmit",
-    "dev": "node scripts/serve.mjs static",
-    "start": "node scripts/serve.mjs static"
+    "dev": "node scripts/build.mjs && node scripts/serve.mjs static",
+    "start": "node scripts/serve.mjs static",
+    "test": "scripts/regression && pnpm check && pnpm build && node tests/release.mjs && node tests/runtime.mjs && node tests/playthrough.mjs && node tests/renderer.mjs && node tests/controls.mjs && node tests/browser.mjs",
+    "stage-site": "node scripts/stage-site.mjs && node tests/mount.mjs"
   },
   "devDependencies": {
     "esbuild": "0.27.2",

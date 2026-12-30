@@ -27,7 +27,7 @@ Build a first-person arena game with a pure Blood simulation, an offline WebGL2 
 - [x] Run Day 0, freeze interfaces, verify both pnpm dev and start including Phone URLs, check GitHub destination and publish reviewed source.
 - [x] Verify math, arena, movement and pools with scripts/check FILE MIN using the minima above.
 - [x] Verify combat and ABI with the same runner, replay inputs and inspect exports.
-- [ ] Typecheck, build and play the self-contained page offline. Exercise touch, keyboard, lost context, preferences and restart.
+- [x] Typecheck, build and play the self-contained page offline. Exercise touch, keyboard, lost context, preferences and restart.
 - [ ] Run scripts/bench-wasm at 1280×720, 844×390 and 390×844. Report resolution, frame percentiles, heap, draws, size and tick cost without claiming unmeasured targets.
 - [ ] Verify local catalog, redirect and byte-identical mount. Keep production unchanged until hardware passes.
 - [ ] On physical Android Chrome test both rotations, touch, vibration, recovery, sustained FPS and heat. Then verify production URLs and bytes.
@@ -59,3 +59,7 @@ Baseline established. No Android device listed by adb devices at intake.
 - [x] WASM ABI tests failed on missing layout before implementation. scripts/regression passed all 126 cases. scripts/build-wasm and node tests/runtime.mjs exited 0 including restart, Rush, invalid look deltas, 30/60/120/144 Hz replay, Wave 5 load and stable memory. Combat tip e140e69 verified.
 
 - [x] Renderer integration. Missing modules failed node tests/renderer.mjs, exit 1. Added separate hitstop telemetry and an eclipse backdrop after RED assertions at 0 instead of 1. Kept floor stripes in the material shader after extra rail instances saturated the 2048-entry worst-case test. All 15 ABI tests now pass. Node browser checks passed growth, invalid headers, gesture audio, four draws and context recovery under explicit SwiftShader. Headed GPU inspection covered all three sizes. The input-only replay cleared all 46 targets and exercised Rush expiry. Verified ABI tip 87c9618.
+
+- [x] Controls RED failed on missing modules. The release and browser checks first failed on missing WASM and an unloaded game. Fixed the initial pointer warp caught by the integrated click test. pnpm check, pnpm build, node tests/controls.mjs and node tests/browser.mjs passed including offline play, lock, restart, emulated rotations, independent bests and restoration. The renderer commit aca2c17 and host changes will publish together because the host package scripts were pending during the earlier fetch. Staged site tooling stays local to output/site until hardware verification.
+
+Final wrapper check ran pnpm dev and pnpm start concurrently, both dynamic ports returned the complete 97631-byte release at the printed Phone URLs. This was an HTTP byte check from the host, not physical mobile evidence.
