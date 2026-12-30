@@ -26,7 +26,7 @@ Build a first-person arena game with a pure Blood simulation, an offline WebGL2 
 
 - [x] Run Day 0, freeze interfaces, verify both pnpm dev and start including Phone URLs, check GitHub destination and publish reviewed source.
 - [x] Verify math, arena, movement and pools with scripts/check FILE MIN using the minima above.
-- [ ] Verify combat and ABI with the same runner, replay inputs and inspect exports.
+- [x] Verify combat and ABI with the same runner, replay inputs and inspect exports.
 - [ ] Typecheck, build and play the self-contained page offline. Exercise touch, keyboard, lost context, preferences and restart.
 - [ ] Run scripts/bench-wasm at 1280×720, 844×390 and 390×844. Report resolution, frame percentiles, heap, draws, size and tick cost without claiming unmeasured targets.
 - [ ] Verify local catalog, redirect and byte-identical mount. Keep production unchanged until hardware passes.
@@ -55,3 +55,5 @@ Baseline established. No Android device listed by adb devices at intake.
 - [x] Effects RED exited 1 with missing burst, animate, emit and pop. All 79 tests passed via scripts/regression, including 10 particle and 4 audio checks. Physics tip 4f00f3e verified.
 
 - [x] Combat RED exited 1 for missing start and tick. Controlled stress RED exited 2 for missing stress_game. Integrated scripts/regression includes 29 combat and 5 stress checks. A parry now supersedes a later wall. Unguarded constructs shatter in one strike, with chains scaling speed, shards, pitch and score.
+
+- [x] WASM ABI tests failed on missing layout before implementation. scripts/regression passed all 126 cases. scripts/build-wasm and node tests/runtime.mjs exited 0 including restart, Rush, invalid look deltas, 30/60/120/144 Hz replay, Wave 5 load and stable memory. Combat tip e140e69 verified.

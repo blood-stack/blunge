@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")/.."
+mkdir -p dist
+BLOOD_WASM_LD=${BLOOD_WASM_LD:-wasm-ld-19} blood --frozen build core --release --target wasm32-unknown-unknown --emit cdylib -o dist/blunge.wasm
+llvm-strip-19 --strip-all dist/blunge.wasm

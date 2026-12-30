@@ -13,3 +13,9 @@ Cap frame time at 50 ms and consume at most six 120 Hz ticks. Retain input edges
 ## G4 initial workspace
 
 Before initialization the lead recorded both `ls -la` and `ls -la prompts` exiting 0 with only the authorized prompt present. `git status --short` exited 128 outside Git and then 0 after initialization with only the prompt directory untracked. The scaffold worktree started clean.
+
+## Production solver
+
+The player sphere uses a conservative expansion of each box, with an extra clipping plane for a ramp. Box corners can stop a near miss slightly early. Sweep four times at most, sliding the unused displacement along contact planes. Side walls continue above the visible rims up to a 31.55 m center height cap. Jump pads accept a ground-level approach. Both ramp seams have regression coverage.
+
+The combat pass compares a swept strike against the earliest world contact. A parry advances a bolt to contact before testing its new path. Hits and shatters change the Rush clock before expiry. The five-wave clock counts penalties upward. A hit through an exposed core always shatters it. Chains increase speed, score and fragment count. Tests cover repeated display rates, skipped render ticks and clamped catch-up.

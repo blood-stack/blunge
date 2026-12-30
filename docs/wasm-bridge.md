@@ -39,3 +39,7 @@ All offsets below are bytes from the start of the value. All fields use a four-b
 Stride is 44 bytes. Validate version, alignment, bounds and capacity before attaching views. Recreate views whenever memory.buffer changes.
 
 For the versioned production offsets, see [the ABI contract](contracts.md#abi-version-1).
+
+## Game release
+
+Run `scripts/build-wasm` to build and strip the standalone module, then `node tests/runtime.mjs` for replay and growth checks. The production module owns a 281712-byte region at a host-reserved page boundary. Game starts at offset 150576 and the clock at 281648. Only use the scratch stress exports with aligned memory reserved for a whole Game. The host owns allocation and must never pass arbitrary addresses from page input. The release has no WASM imports.
